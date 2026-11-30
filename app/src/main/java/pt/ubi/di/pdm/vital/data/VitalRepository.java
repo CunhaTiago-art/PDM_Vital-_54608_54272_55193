@@ -113,6 +113,47 @@ public class VitalRepository {
         }
     }
 
+    /**
+     * Quem gere os alarmes regista-se aqui, como o sincronizador.
+     *
+     * Sempre que as tomas mudam (confirmada, adiada, medicamento novo ou suspenso)
+     * o repositório avisa, e o alarme da próxima toma é reagendado. É chamado
+     * dentro do executor, já depois da escrita.
+     */
+    public interface Agendador {
+        /** @param registoTratado toma confirmada ou adiada (para apagar a notificação), ou 0 */
+        void tomasAlteradas(long registoTratado);
+    }
+
+    private static volatile Agendador agendador;
+
+    public static void setAgendador(Agendador a) {
+        agendador = a;
+    }
+
+    /** Para quem escreve tomas sem passar pelo repositório (dados de demonstração). */
+    static void avisarAgendador() {
+        Agendador a = agendador;
+        if (a != null) {
+            try {
+                a.tomasAlteradas(0);
+            } catch (Exception e) {
+                Log.e(TAG, "Falha ao reagendar os alarmes", e);
+            }
+        }
+    }
+
+    private void notificarAgendador(long registoTratado) {
+        Agendador a = agendador;
+        if (a != null) {
+            try {
+                a.tomasAlteradas(registoTratado);
+            } catch (Exception e) {
+                Log.e(TAG, "Falha ao reagendar os alarmes", e);
+            }
+        }
+    }
+
     /** Resultado devolvido numa leitura pontual feita fora da thread principal. */
     public interface Resultado<T> {
         void aoObter(T valor);
@@ -180,13 +221,21 @@ public class VitalRepository {
             long agora = System.currentTimeMillis();
             tomaDao.marcarComoTomada(registoId, agora,
                     descreverAtraso(registo.getDataPrevista(), agora));
+            notificarAgendador(registoId);
         });
     }
 
     /** Botão "ADIAR 10 MINUTOS" do ecrã de alarme. */
     public void adiarToma(long registoId, int minutos) {
-        executar("adiar a toma", () ->
-                tomaDao.adiar(registoId, System.currentTimeMillis() + minutos * 60_000L));
+        executar("adiar a toma", () -> {
+            tomaDao.adiar(registoId, System.currentTimeMillis() + minutos * 60_000L);
+            notificarAgendador(registoId);
+        });
+    }
+
+    /** Uma toma concreta, com o nome do medicamento (ecrã de alarme aberto pela notificação). */
+    public LiveData<TomaDeHoje> observarToma(long registoId) {
+        return tomaDao.observarTomaPorId(registoId);
     }
 
     // ==================================================================
@@ -234,15 +283,22 @@ public class VitalRepository {
                 }
             });
             GeradorDeTomas.gerar(bd);
+            notificarAgendador(0);
         });
     }
 
     public void desativarMedicamento(long id) {
-        executar("suspender o medicamento", () -> medicamentoDao.desativar(id));
+        executar("suspender o medicamento", () -> {
+            medicamentoDao.desativar(id);
+            notificarAgendador(0);
+        });
     }
 
     public void apagarMedicamento(Medicamento medicamento) {
-        executar("apagar o medicamento", () -> medicamentoDao.apagar(medicamento));
+        executar("apagar o medicamento", () -> {
+            medicamentoDao.apagar(medicamento);
+            notificarAgendador(0);
+        });
     }
 
     // ==================================================================
@@ -374,11 +430,15 @@ public class VitalRepository {
             } else {
                 consultaDao.atualizar(consulta);
             }
+            notificarAgendador(0); // agenda o lembrete escolhido (1 hora / 1 dia / 1 semana)
         });
     }
 
     public void apagarConsulta(Consulta consulta) {
-        executar("apagar a consulta", () -> consultaDao.apagar(consulta));
+        executar("apagar a consulta", () -> {
+            consultaDao.apagar(consulta);
+            notificarAgendador(0);
+        });
     }
 
     // ==================================================================
@@ -625,6 +685,7 @@ public class VitalRepository {
             consultaDao.fecharConsultasPassadas(agora);
             tomaDao.marcarFalhadasAntesDe(agora - TOLERANCIA_MS);
             GeradorDeTomas.gerar(bd);
+            notificarAgendador(0);
         });
     }
 

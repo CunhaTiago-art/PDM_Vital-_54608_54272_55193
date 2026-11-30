@@ -1,14 +1,21 @@
 package pt.ubi.di.pdm.vital;
 
+import android.Manifest;
 import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.os.Build;
 import android.os.Bundle;
+import android.view.HapticFeedbackConstants;
 import android.view.View;
 import android.widget.TextView;
 
 import com.google.android.material.button.MaterialButton;
 import android.widget.Toast;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AlertDialog;
+import androidx.core.content.ContextCompat;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.LinearLayoutManager;
@@ -19,6 +26,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 
 import pt.ubi.di.pdm.vital.data.model.TomaDeHoje;
+import pt.ubi.di.pdm.vital.util.Chamadas;
 import pt.ubi.di.pdm.vital.util.DataUtil;
 import pt.ubi.di.pdm.vital.ui.dashboard.DashboardViewModel;
 import pt.ubi.di.pdm.vital.ui.dashboard.TomasHojeAdapter;
@@ -49,6 +57,7 @@ public class MainActivity extends AppCompatActivity {
         RecyclerView rvHoje = findViewById(R.id.rvTomasHoje);
 
         tvData.setText(dataDeHoje());
+        pedirPermissaoNotificacoes();
 
         // ---------- Lista "Hoje" ----------
         TomasHojeAdapter adaptador = new TomasHojeAdapter(this::perguntarSeConfirma);
@@ -97,8 +106,16 @@ public class MainActivity extends AppCompatActivity {
         findViewById(R.id.btnAbrirCaixa).setOnClickListener(v ->
                 startActivity(new Intent(this, CaixaRemediosActivity.class)));
 
-        findViewById(R.id.btnSos).setOnClickListener(v ->
+        // SOS: um toque abre o ecrã Emergência (contactos e 112);
+        // premir sem largar abre logo o marcador com o contacto principal.
+        View btnSos = findViewById(R.id.btnSos);
+        btnSos.setOnClickListener(v ->
                 startActivity(new Intent(this, EmergenciaActivity.class)));
+        btnSos.setOnLongClickListener(v -> {
+            v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+            ligarContactoPrincipal();
+            return true;
+        });
 
         findViewById(R.id.btnComunidade).setOnClickListener(v ->
                 startActivity(new Intent(this, ComunidadeActivity.class)));
@@ -154,6 +171,49 @@ public class MainActivity extends AppCompatActivity {
             botao.setEnabled(false);
             botao.setAlpha(0.45f);
             botao.setText("Ainda não são horas");
+        }
+    }
+
+    /**
+     * Chamada rápida de emergência: marcador já com o número do contacto principal.
+     * Se ainda não houver contacto principal com número, abre o ecrã Emergência,
+     * onde está sempre o 112.
+     */
+    private void ligarContactoPrincipal() {
+        modelo.obterContactoPrincipal(contacto -> runOnUiThread(() -> {
+            if (isFinishing()) {
+                return;
+            }
+            String numero = contacto == null ? null : contacto.getTelefone();
+            if (numero == null || numero.trim().isEmpty()) {
+                startActivity(new Intent(this, EmergenciaActivity.class));
+                return;
+            }
+            Toast.makeText(this, "A ligar a " + contacto.getNome() + "…",
+                    Toast.LENGTH_SHORT).show();
+            Chamadas.ligar(this, numero);
+        }));
+    }
+
+    /** Resposta ao pedido de permissão de notificações. */
+    private final ActivityResultLauncher<String> pedidoNotificacoes =
+            registerForActivityResult(new ActivityResultContracts.RequestPermission(), concedida -> {
+                if (!concedida) {
+                    Toast.makeText(this,
+                            "Sem notificações, os lembretes da medicação não vão tocar.",
+                            Toast.LENGTH_LONG).show();
+                }
+            });
+
+    /**
+     * A partir do Android 13 as notificações precisam de autorização explícita.
+     * Sem ela o alarme dispara na mesma, mas o aviso não aparece.
+     */
+    private void pedirPermissaoNotificacoes() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED) {
+            pedidoNotificacoes.launch(Manifest.permission.POST_NOTIFICATIONS);
         }
     }
 

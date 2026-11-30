@@ -147,6 +147,10 @@ public abstract class AppDatabase extends RoomDatabase {
                 try {
                     if (instancia != null) {
                         SeedData.popular(instancia);
+                        // Na primeira instalação o agendador já correu com a base
+                        // vazia (esta tarefa entra na fila depois dele): avisar
+                        // agora, senão nenhum alarme ficava marcado.
+                        VitalRepository.avisarAgendador();
                     }
                 } catch (Exception e) {
                     Log.e(TAG, "Falha ao inserir os dados de demonstração", e);

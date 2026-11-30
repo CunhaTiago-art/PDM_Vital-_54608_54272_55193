@@ -157,6 +157,24 @@ demonstração: cada um constrói o que precisa.
 
 ---
 
+## Gerar o APK final
+
+Só quando o código estiver fechado pelos três elementos. A assinatura já está
+configurada em `app/build.gradle.kts`; a chave (`vital-release.jks`) e as
+passwords (`keystore.properties`) ficam **fora do Git** — ver
+`keystore.properties.exemplo`.
+
+1. `Git → Update Project` e confirmar que ninguém tem alterações por enviar.
+2. Testes: `.\gradlew.bat test` e, com o emulador ligado, `.\gradlew.bat connectedAndroidTest`.
+3. Gerar: `.\gradlew.bat assembleRelease` → `app/build/outputs/apk/release/app-release.apk`
+   (se sair `app-release-unsigned.apk`, falta o `keystore.properties`).
+4. Confirmar a assinatura:
+   `& "$env:LOCALAPPDATA\Android\Sdk\build-tools\36.0.0\apksigner.bat" verify --print-certs app\build\outputs\apk\release\app-release.apk`
+5. Desinstalar a versão de debug do telemóvel, instalar o APK final e repetir
+   os casos F1/F2 do `TESTES.md`.
+
+---
+
 ## Estrutura
 
 ```

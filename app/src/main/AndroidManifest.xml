@@ -6,6 +6,18 @@
          Os dados clínicos nunca saem do aparelho. -->
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- Alarmes da medicação (Elemento 3) -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <!-- Alarme exato: até ao Android 12 pede-se SCHEDULE_EXACT_ALARM; a partir do 13
+         USE_EXACT_ALARM é concedida logo na instalação, sem o idoso ter de ir às definições. -->
+    <uses-permission
+        android:name="android.permission.SCHEDULE_EXACT_ALARM"
+        android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+
     <!--
         A partir do Android 11, uma aplicação não consegue ver que outras estão
         instaladas sem o declarar aqui. Sem este bloco, resolveActivity() devolve
@@ -46,7 +58,11 @@
 
         <activity android:name=".CaixaRemediosActivity" android:exported="false" />
         <activity android:name=".AdicionarRemedioActivity" android:exported="false" />
-        <activity android:name=".AlertaAlarmeActivity" android:exported="false" />
+        <activity
+            android:name=".AlertaAlarmeActivity"
+            android:exported="false"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true" />
         <activity android:name=".EmergenciaActivity" android:exported="false" />
         <activity android:name=".ComunidadeActivity" android:exported="false" />
         <activity android:name=".HistorialActivity" android:exported="false" />
@@ -55,6 +71,22 @@
         <activity android:name=".ChatFamiliaActivity" android:exported="false" />
         <activity android:name=".DuvidasActivity" android:exported="false" />
         <activity android:name=".MetricasActivity" android:exported="false" />
+
+        <!-- Alarmes: disparo da toma, botões da notificação e reposição após reiniciar -->
+        <receiver android:name=".alarmes.AlarmeReceiver" android:exported="false" />
+        <receiver android:name=".alarmes.AcaoTomaReceiver" android:exported="false" />
+        <receiver android:name=".alarmes.LembreteConsultaReceiver" android:exported="false" />
+        <receiver
+            android:name=".alarmes.ArranqueReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
+            </intent-filter>
+        </receiver>
     </application>
 
 </manifest>

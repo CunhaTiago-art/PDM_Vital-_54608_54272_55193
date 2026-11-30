@@ -140,6 +140,24 @@ public class GeradorDeTomasTest {
         assertEquals(14, todasAsTomas().size());
     }
 
+    /**
+     * Defeito encontrado nos testes do alarme: adiar muda a dataPrevista e,
+     * na passagem seguinte do gerador, a toma reaparecia à hora original.
+     */
+    @Test
+    public void adiarUmaTomaNaoAFazReaparecer() {
+        long id = inserirMedicamento(DiasSemana.TODOS);
+        inserirHorario(id, 8 * 60);
+        GeradorDeTomas.gerar(bd, 3);
+
+        RegistoToma primeira = todasAsTomas().get(0);
+        tomaDao.adiar(primeira.getId(), primeira.getDataPrevista() + 10 * 60_000L);
+        int novas = GeradorDeTomas.gerar(bd, 3);
+
+        assertEquals("a toma adiada não pode ser criada outra vez", 0, novas);
+        assertEquals(3, todasAsTomas().size());
+    }
+
     @Test
     public void naoGeraTomasParaOPassado() {
         long id = inserirMedicamento(DiasSemana.TODOS);

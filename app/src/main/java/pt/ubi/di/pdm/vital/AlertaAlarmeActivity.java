@@ -5,8 +5,10 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.lifecycle.LiveData;
 import androidx.lifecycle.ViewModelProvider;
 
+import pt.ubi.di.pdm.vital.data.model.EstadoToma;
 import pt.ubi.di.pdm.vital.data.model.TomaDeHoje;
 import pt.ubi.di.pdm.vital.ui.dashboard.DashboardViewModel;
 import pt.ubi.di.pdm.vital.util.DataUtil;
@@ -14,16 +16,17 @@ import pt.ubi.di.pdm.vital.util.DataUtil;
 /**
  * Ecrã de alarme: "HORA DA MEDICAÇÃO".
  *
- * Aceita no Intent o id da toma a confirmar, que é o que o AlarmManager vai
- * passar quando o Elemento 3 ligar os alarmes. Sem esse id — por exemplo
- * quando se chega aqui pelo atalho do dashboard — usa a próxima toma pendente.
+ * Aberto pela notificação do alarme (ver pacote alarmes), com o id da toma no
+ * Intent. Com o ecrã bloqueado aparece por cima dele e acende o ecrã
+ * (showWhenLocked/turnScreenOn no manifest). Sem esse id — por exemplo quando
+ * se chega aqui pelo atalho do dashboard — usa a próxima toma pendente.
  */
 public class AlertaAlarmeActivity extends AppCompatActivity {
 
     /** Chave do Intent com o id do registo de toma. */
     public static final String EXTRA_REGISTO_ID = "registoId";
 
-    private static final int MINUTOS_ADIAR = 10;
+    public static final int MINUTOS_ADIAR = 10;
 
     private DashboardViewModel modelo;
     private TomaDeHoje toma;
@@ -41,10 +44,21 @@ public class AlertaAlarmeActivity extends AppCompatActivity {
 
         long pedido = getIntent().getLongExtra(EXTRA_REGISTO_ID, 0L);
 
-        modelo.getProximaToma().observe(this, proxima -> {
-            // Enquanto o alarme não existir, o id pedido é 0 e vale a próxima toma.
-            if (pedido != 0 && proxima != null && proxima.registo.getId() != pedido) {
+        // Vindo do alarme, mostra exatamente a toma que tocou — mesmo que haja
+        // outra à mesma hora. Vindo do atalho do dashboard, vale a próxima toma.
+        LiveData<TomaDeHoje> origem = pedido != 0
+                ? modelo.getToma(pedido)
+                : modelo.getProximaToma();
+
+        origem.observe(this, proxima -> {
+            if (pedido != 0 && jaTratada(proxima)) {
+                // A toma foi confirmada ou adiada noutro sítio (botão da notificação,
+                // dashboard): este alarme já não tem nada para mostrar.
+                finish();
                 return;
+            }
+            if (proxima != null && proxima.registo.getEstado() == EstadoToma.TOMADA) {
+                proxima = null;
             }
             toma = proxima;
             if (proxima == null) {
@@ -83,5 +97,16 @@ public class AlertaAlarmeActivity extends AppCompatActivity {
                     Toast.LENGTH_SHORT).show();
             finish();
         });
+    }
+
+    /** Tomada, ou adiada para mais tarde (o alarme volta a abrir este ecrã quando for hora). */
+    private static boolean jaTratada(TomaDeHoje t) {
+        if (t == null) {
+            return true;
+        }
+        EstadoToma estado = t.registo.getEstado();
+        return estado == EstadoToma.TOMADA || estado == EstadoToma.FALHADA
+                || (estado == EstadoToma.ADIADA
+                    && t.registo.getDataPrevista() > System.currentTimeMillis() + 60_000L);
     }
 }

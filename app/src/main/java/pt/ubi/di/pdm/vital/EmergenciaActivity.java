@@ -1,12 +1,8 @@
 package pt.ubi.di.pdm.vital;
 
-import android.content.ActivityNotFoundException;
-import android.content.Intent;
-import android.net.Uri;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.lifecycle.ViewModelProvider;
@@ -15,6 +11,7 @@ import java.util.List;
 
 import pt.ubi.di.pdm.vital.data.model.Membro;
 import pt.ubi.di.pdm.vital.ui.emergencia.EmergenciaViewModel;
+import pt.ubi.di.pdm.vital.util.Chamadas;
 
 /**
  * Emergência.
@@ -91,20 +88,6 @@ public class EmergenciaActivity extends AppCompatActivity {
     }
 
     private void ligar(String numero) {
-        if (numero == null || numero.trim().isEmpty()) {
-            Toast.makeText(this, "Este contacto não tem número.", Toast.LENGTH_LONG).show();
-            return;
-        }
-        Intent marcador = new Intent(Intent.ACTION_DIAL,
-                Uri.parse("tel:" + numero.replaceAll("\\s+", "")));
-        try {
-            startActivity(marcador);
-        } catch (ActivityNotFoundException e) {
-            // Mais fiável do que resolveActivity(): tenta mesmo abrir o marcador
-            // e só desiste se o sistema confirmar que não há nenhum.
-            Toast.makeText(this,
-                    "Este aparelho não tem aplicação de telefone.",
-                    Toast.LENGTH_LONG).show();
-        }
+        Chamadas.ligar(this, numero);
     }
 }

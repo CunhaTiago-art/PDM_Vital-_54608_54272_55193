@@ -9,6 +9,7 @@ import androidx.lifecycle.LiveData;
 import java.util.List;
 
 import pt.ubi.di.pdm.vital.data.VitalRepository;
+import pt.ubi.di.pdm.vital.data.model.Membro;
 import pt.ubi.di.pdm.vital.data.model.TomaDeHoje;
 
 /** Liga o dashboard à base de dados: próxima toma, tomas de hoje e confirmação. */
@@ -29,6 +30,11 @@ public class DashboardViewModel extends AndroidViewModel {
         return proximaToma;
     }
 
+    /** Uma toma concreta, para o ecrã de alarme aberto pela notificação. */
+    public LiveData<TomaDeHoje> getToma(long registoId) {
+        return repositorio.observarToma(registoId);
+    }
+
     public LiveData<List<TomaDeHoje>> getTomasDeHoje() {
         return tomasDeHoje;
     }
@@ -41,6 +47,14 @@ public class DashboardViewModel extends AndroidViewModel {
     /** Botão "JÁ TOMEI": grava a confirmação com a hora a que foi mesmo tomada. */
     public void confirmar(long registoId) {
         repositorio.marcarComoTomada(registoId);
+    }
+
+    /**
+     * Atalho SOS: lê o contacto principal uma só vez. O resultado chega fora
+     * da thread principal — quem chama tem de voltar à interface com runOnUiThread.
+     */
+    public void obterContactoPrincipal(VitalRepository.Resultado<Membro> resultado) {
+        repositorio.obterContactoPrincipal(resultado);
     }
 
     /** Botão "ADIAR 10 MINUTOS" do ecrã de alarme. */

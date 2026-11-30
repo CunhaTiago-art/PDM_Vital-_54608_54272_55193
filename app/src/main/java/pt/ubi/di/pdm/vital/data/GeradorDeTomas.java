@@ -29,6 +29,12 @@ public final class GeradorDeTomas {
     /** Quantos dias de tomas são criados de cada vez. */
     public static final int DIAS_A_GERAR = 14;
 
+    /**
+     * Até quanto depois da hora marcada uma toma adiada ainda conta como a mesma.
+     * Folgado de propósito: passadas 2 horas a toma já é dada como falhada.
+     */
+    static final long JANELA_TOMA_ADIADA_MS = 12 * 60 * 60 * 1000L;
+
     private GeradorDeTomas() {
         // classe utilitária, não se instancia
     }
@@ -57,7 +63,10 @@ public final class GeradorDeTomas {
                 }
                 for (Horario horario : prescricao.horarios) {
                     long dataPrevista = DataUtil.combinar(dia, horario.getMinutosDoDia());
-                    if (tomaDao.contarExistentes(horario.getId(), dataPrevista) > 0) {
+                    // Uma toma adiada mudou de hora mas continua a ser a toma deste
+                    // horário: sem a janela, era criada outra vez à hora original.
+                    if (tomaDao.contarNaJanela(horario.getId(), dataPrevista,
+                            dataPrevista + JANELA_TOMA_ADIADA_MS) > 0) {
                         continue;
                     }
                     RegistoToma toma = new RegistoToma();

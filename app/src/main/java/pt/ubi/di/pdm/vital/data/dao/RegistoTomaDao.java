@@ -66,6 +66,43 @@ public interface RegistoTomaDao {
     @Query("SELECT * FROM registo_tomas WHERE id = :id")
     RegistoToma obterPorId(long id);
 
+    // ---------- Alarmes ----------
+
+    /**
+     * Próxima toma a tocar: a primeira por confirmar estritamente depois de `depoisDe`,
+     * só de medicamentos ativos (um medicamento suspenso não deve acordar ninguém).
+     */
+    @Query("SELECT r.* FROM registo_tomas r "
+            + "INNER JOIN medicamentos m ON m.id = r.medicamentoId "
+            + "WHERE m.ativo = 1 AND r.estado IN ('PENDENTE', 'ADIADA') "
+            + "AND r.dataPrevista > :depoisDe "
+            + "ORDER BY r.dataPrevista ASC LIMIT 1")
+    RegistoToma obterProximaParaAlarme(long depoisDe);
+
+    /**
+     * Tomas por confirmar num intervalo, já com o nome do medicamento.
+     * Quando o alarme dispara são todas as que caem entre a hora marcada e agora,
+     * para que dois medicamentos à mesma hora deem duas notificações.
+     */
+    @Query("SELECT r.*, m.nome AS nome, m.dosagem AS dosagem, "
+            + "m.quantidadePorToma AS quantidadePorToma, m.instrucoes AS instrucoes, "
+            + "m.fotoUri AS fotoUri "
+            + "FROM registo_tomas r "
+            + "INNER JOIN medicamentos m ON m.id = r.medicamentoId "
+            + "WHERE m.ativo = 1 AND r.estado IN ('PENDENTE', 'ADIADA') "
+            + "AND r.dataPrevista BETWEEN :inicio AND :fim "
+            + "ORDER BY r.dataPrevista ASC")
+    List<TomaDeHoje> listarPorAvisar(long inicio, long fim);
+
+    /** Uma toma concreta, para o ecrã de alarme aberto pela notificação. */
+    @Query("SELECT r.*, m.nome AS nome, m.dosagem AS dosagem, "
+            + "m.quantidadePorToma AS quantidadePorToma, m.instrucoes AS instrucoes, "
+            + "m.fotoUri AS fotoUri "
+            + "FROM registo_tomas r "
+            + "INNER JOIN medicamentos m ON m.id = r.medicamentoId "
+            + "WHERE r.id = :id")
+    LiveData<TomaDeHoje> observarTomaPorId(long id);
+
     // ---------- Ações do idoso ----------
 
     /**
@@ -145,6 +182,15 @@ public interface RegistoTomaDao {
     @Query("SELECT COUNT(*) FROM registo_tomas "
             + "WHERE horarioId = :horarioId AND dataPrevista = :dataPrevista")
     int contarExistentes(long horarioId, long dataPrevista);
+
+    /**
+     * Já existe a toma deste horário, mesmo que tenha sido adiada?
+     * Adiar muda a dataPrevista, por isso não basta procurar a hora exata:
+     * procura-se qualquer toma do horário entre a hora marcada e `ate`.
+     */
+    @Query("SELECT COUNT(*) FROM registo_tomas "
+            + "WHERE horarioId = :horarioId AND dataPrevista >= :desde AND dataPrevista < :ate")
+    int contarNaJanela(long horarioId, long desde, long ate);
 
     @Query("SELECT MAX(dataPrevista) FROM registo_tomas")
     Long obterUltimaDataGerada();

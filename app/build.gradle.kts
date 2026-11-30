@@ -1,6 +1,18 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.google.services)
+}
+
+// Assinatura do APK final. Os dados da chave ficam em keystore.properties,
+// na raiz do projeto, que NÃO vai para o Git (ver .gitignore). Sem esse
+// ficheiro o release compila na mesma, mas sai sem assinatura.
+val ficheiroChave: File = rootProject.file("keystore.properties")
+val chave = Properties().apply {
+    if (ficheiroChave.exists()) {
+        ficheiroChave.inputStream().use { load(it) }
+    }
 }
 
 android {
@@ -19,10 +31,24 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        if (ficheiroChave.exists()) {
+            create("release") {
+                storeFile = rootProject.file(chave.getProperty("storeFile"))
+                storePassword = chave.getProperty("storePassword")
+                keyAlias = chave.getProperty("keyAlias")
+                keyPassword = chave.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
             optimization {
                 enable = false
+            }
+            if (ficheiroChave.exists()) {
+                signingConfig = signingConfigs.getByName("release")
             }
         }
     }
