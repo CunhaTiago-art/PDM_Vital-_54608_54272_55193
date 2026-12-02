@@ -17,6 +17,7 @@ import pt.ubi.di.pdm.vital.data.model.ConsultaComAcompanhante;
 import pt.ubi.di.pdm.vital.ui.consultas.ConsultasAdapter;
 import pt.ubi.di.pdm.vital.ui.consultas.ConsultasViewModel;
 import pt.ubi.di.pdm.vital.util.DataUtil;
+import pt.ubi.di.pdm.vital.util.EnquadramentoEcra;
 
 /**
  * Consultas: o cartão da próxima, seguido das que estão para vir e das já realizadas.
@@ -28,6 +29,7 @@ public class ConsultasActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_consultas);
+        EnquadramentoEcra.aplicar(this);
 
         ConsultasViewModel modelo = new ViewModelProvider(this).get(ConsultasViewModel.class);
 

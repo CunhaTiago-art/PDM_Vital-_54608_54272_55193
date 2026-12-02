@@ -11,6 +11,7 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import pt.ubi.di.pdm.vital.ui.caixa.CaixaViewModel;
 import pt.ubi.di.pdm.vital.ui.caixa.MedicamentosAdapter;
+import pt.ubi.di.pdm.vital.util.EnquadramentoEcra;
 
 /**
  * Caixa de Remédios: a lista das prescrições guardadas na base de dados,
@@ -23,6 +24,7 @@ public class CaixaRemediosActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_caixa_remedios);
+        EnquadramentoEcra.aplicar(this);
 
         CaixaViewModel modelo = new ViewModelProvider(this).get(CaixaViewModel.class);
 

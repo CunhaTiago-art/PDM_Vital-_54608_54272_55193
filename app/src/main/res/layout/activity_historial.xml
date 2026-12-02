@@ -14,13 +14,13 @@
         style="@style/Widget.MaterialComponents.Button.TextButton"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:minHeight="72dp"
-        android:minWidth="168dp"
+        android:minHeight="48dp"
+        android:minWidth="120dp"
         android:insetTop="0dp"
         android:insetBottom="0dp"
         android:gravity="start|center_vertical"
-        android:paddingStart="12dp"
-        android:paddingEnd="24dp"
+        android:paddingStart="4dp"
+        android:paddingEnd="16dp"
         android:text="‹  Voltar"
         android:textAllCaps="false"
         android:textColor="@color/vital_navy"
@@ -32,27 +32,26 @@
     <!-- Título -->
     <TextView
         android:id="@+id/tvTituloHistorial"
-        android:layout_width="wrap_content"
+        android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_marginTop="4dp"
         android:text="Historial"
         android:textColor="@color/vital_navy"
         android:textSize="28sp"
         android:textStyle="bold"
+        app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@+id/btnVoltarHistorial" />
 
-    <!-- Cartão: Resumo Semanal -->
-    <com.google.android.material.card.MaterialCardView
-        android:id="@+id/cardResumoSemanal"
+    <!-- Conteúdo com scroll para enquadrar em qualquer tamanho de ecrã -->
+    <androidx.core.widget.NestedScrollView
+        android:id="@+id/scrollHistorial"
         android:layout_width="0dp"
-        android:layout_height="wrap_content"
+        android:layout_height="0dp"
         android:layout_marginTop="12dp"
-        app:cardBackgroundColor="@color/white"
-        app:cardCornerRadius="16dp"
-        app:cardElevation="0dp"
-        app:strokeColor="@color/vital_gray"
-        app:strokeWidth="1.5dp"
+        android:layout_marginBottom="12dp"
+        android:fillViewport="true"
+        app:layout_constraintBottom_toTopOf="@+id/btnAdicionarNota"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@+id/tvTituloHistorial">
@@ -60,206 +59,229 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:padding="14dp">
+            android:orientation="vertical">
 
-            <!-- Cabeçalho do Resumo -->
-            <LinearLayout
+            <!-- Cartão: Resumo Semanal -->
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/cardResumoSemanal"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
+                app:cardBackgroundColor="@color/white"
+                app:cardCornerRadius="16dp"
+                app:cardElevation="0dp"
+                app:strokeColor="@color/vital_gray"
+                app:strokeWidth="1.5dp">
 
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnSemanaAnterior"
-                    style="@style/Widget.MaterialComponents.Button.TextButton"
-                    android:layout_width="wrap_content"
+                <LinearLayout
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:insetTop="0dp"
-                    android:insetBottom="0dp"
-                    android:minWidth="56dp"
-                    android:minHeight="56dp"
-                    android:paddingHorizontal="0dp"
-                    android:text="‹"
-                    android:textColor="@color/vital_navy"
-                    android:textSize="28sp"
-                    android:textStyle="bold" />
+                    android:orientation="vertical"
+                    android:padding="14dp">
 
-                <TextView
-                    android:id="@+id/tvEtiquetaSemana"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:gravity="center"
-                    android:text="Esta semana"
-                    android:textColor="@color/vital_gray"
-                    android:textSize="16sp" />
+                    <!-- Navegação da Semana -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
 
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnSemanaSeguinte"
-                    style="@style/Widget.MaterialComponents.Button.TextButton"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:insetTop="0dp"
-                    android:insetBottom="0dp"
-                    android:minWidth="56dp"
-                    android:minHeight="56dp"
-                    android:paddingHorizontal="0dp"
-                    android:text="›"
-                    android:textColor="@color/vital_navy"
-                    android:textSize="28sp"
-                    android:textStyle="bold" />
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnSemanaAnterior"
+                            style="@style/Widget.MaterialComponents.Button.TextButton"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:minWidth="48dp"
+                            android:minHeight="48dp"
+                            android:paddingHorizontal="0dp"
+                            android:text="‹"
+                            android:textColor="@color/vital_navy"
+                            android:textSize="28sp"
+                            android:textStyle="bold" />
 
-                <TextView
-                    android:id="@+id/tvTotalTomasSemana"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="8dp"
-                    android:text="18 de 21 tomas"
-                    android:textColor="@color/vital_navy"
-                    android:textSize="20sp"
-                    android:textStyle="bold" />
-            </LinearLayout>
+                        <TextView
+                            android:id="@+id/tvEtiquetaSemana"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:gravity="center"
+                            android:text="Esta semana"
+                            android:textColor="@color/vital_gray"
+                            android:textSize="16sp" />
 
-            <!-- 7 Dias da Semana -->
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnSemanaSeguinte"
+                            style="@style/Widget.MaterialComponents.Button.TextButton"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:minWidth="48dp"
+                            android:minHeight="48dp"
+                            android:paddingHorizontal="0dp"
+                            android:text="›"
+                            android:textColor="@color/vital_navy"
+                            android:textSize="28sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/tvTotalTomasSemana"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:gravity="center"
+                        android:text="18 de 21 tomas"
+                        android:textColor="@color/vital_navy"
+                        android:textSize="20sp"
+                        android:textStyle="bold" />
+
+                    <!-- 7 Dias da Semana -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:orientation="horizontal">
+
+                        <!-- Segunda -->
+                        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginEnd="4dp" android:layout_weight="1" android:gravity="center" android:orientation="vertical">
+                            <TextView android:id="@+id/tvDiaSeg" android:layout_width="match_parent" android:layout_height="36dp" android:background="@drawable/bg_dia_completo" android:gravity="center" android:text="3" android:textColor="@color/white" android:textSize="16sp" android:textStyle="bold" />
+                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="S" android:textColor="@color/vital_gray" android:textSize="14sp" />
+                        </LinearLayout>
+
+                        <!-- Terça -->
+                        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginEnd="4dp" android:layout_weight="1" android:gravity="center" android:orientation="vertical">
+                            <TextView android:id="@+id/tvDiaTer" android:layout_width="match_parent" android:layout_height="36dp" android:background="@drawable/bg_dia_completo" android:gravity="center" android:text="3" android:textColor="@color/white" android:textSize="16sp" android:textStyle="bold" />
+                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="T" android:textColor="@color/vital_gray" android:textSize="14sp" />
+                        </LinearLayout>
+
+                        <!-- Quarta (falhou alguma) -->
+                        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginEnd="4dp" android:layout_weight="1" android:gravity="center" android:orientation="vertical">
+                            <TextView android:id="@+id/tvDiaQua" android:layout_width="match_parent" android:layout_height="36dp" android:background="@drawable/bg_dia_falhado" android:gravity="center" android:text="2" android:textColor="@color/vital_navy" android:textSize="16sp" android:textStyle="bold" />
+                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="Q" android:textColor="@color/vital_gray" android:textSize="14sp" />
+                        </LinearLayout>
+
+                        <!-- Quinta -->
+                        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginEnd="4dp" android:layout_weight="1" android:gravity="center" android:orientation="vertical">
+                            <TextView android:id="@+id/tvDiaQui" android:layout_width="match_parent" android:layout_height="36dp" android:background="@drawable/bg_dia_completo" android:gravity="center" android:text="3" android:textColor="@color/white" android:textSize="16sp" android:textStyle="bold" />
+                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="Q" android:textColor="@color/vital_gray" android:textSize="14sp" />
+                        </LinearLayout>
+
+                        <!-- Sexta -->
+                        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginEnd="4dp" android:layout_weight="1" android:gravity="center" android:orientation="vertical">
+                            <TextView android:id="@+id/tvDiaSex" android:layout_width="match_parent" android:layout_height="36dp" android:background="@drawable/bg_dia_completo" android:gravity="center" android:text="3" android:textColor="@color/white" android:textSize="16sp" android:textStyle="bold" />
+                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="S" android:textColor="@color/vital_gray" android:textSize="14sp" />
+                        </LinearLayout>
+
+                        <!-- Sábado (falhou alguma) -->
+                        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginEnd="4dp" android:layout_weight="1" android:gravity="center" android:orientation="vertical">
+                            <TextView android:id="@+id/tvDiaSab" android:layout_width="match_parent" android:layout_height="36dp" android:background="@drawable/bg_dia_falhado" android:gravity="center" android:text="2" android:textColor="@color/vital_navy" android:textSize="16sp" android:textStyle="bold" />
+                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="S" android:textColor="@color/vital_gray" android:textSize="14sp" />
+                        </LinearLayout>
+
+                        <!-- Domingo -->
+                        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:orientation="vertical">
+                            <TextView android:id="@+id/tvDiaDom" android:layout_width="match_parent" android:layout_height="36dp" android:background="@drawable/bg_dia_completo" android:gravity="center" android:text="2" android:textColor="@color/white" android:textSize="16sp" android:textStyle="bold" />
+                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="D" android:textColor="@color/vital_gray" android:textSize="14sp" />
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <!-- Legenda -->
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:text="Preenchido = todas tomadas · Contorno = falhou alguma"
+                        android:textColor="@color/vital_gray"
+                        android:textSize="13sp" />
+
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- Filtros: Tudo | Tomas | Consultas -->
             <LinearLayout
+                android:id="@+id/layoutFiltrosHistorial"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="12dp"
+                android:baselineAligned="false"
                 android:orientation="horizontal">
 
-                <!-- Segunda -->
-                <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginEnd="4dp" android:layout_weight="1" android:gravity="center" android:orientation="vertical">
-                    <TextView android:id="@+id/tvDiaSeg" android:layout_width="match_parent" android:layout_height="36dp" android:background="@drawable/bg_dia_completo" android:gravity="center" android:text="3" android:textColor="@color/white" android:textSize="16sp" android:textStyle="bold" />
-                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="S" android:textColor="@color/vital_gray" android:textSize="14sp" />
-                </LinearLayout>
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnFiltroTudo"
+                    android:layout_width="0dp"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:layout_height="wrap_content"
+                    android:minHeight="52dp"
+                    android:layout_marginEnd="6dp"
+                    android:layout_weight="1"
+                    android:backgroundTint="@color/vital_navy"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:paddingHorizontal="4dp"
+                    android:text="Tudo"
+                    android:textAllCaps="false"
+                    android:textColor="@color/white"
+                    android:textSize="15sp"
+                    android:textStyle="bold"
+                    app:cornerRadius="12dp" />
 
-                <!-- Terça -->
-                <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginEnd="4dp" android:layout_weight="1" android:gravity="center" android:orientation="vertical">
-                    <TextView android:id="@+id/tvDiaTer" android:layout_width="match_parent" android:layout_height="36dp" android:background="@drawable/bg_dia_completo" android:gravity="center" android:text="3" android:textColor="@color/white" android:textSize="16sp" android:textStyle="bold" />
-                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="T" android:textColor="@color/vital_gray" android:textSize="14sp" />
-                </LinearLayout>
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnFiltroTomas"
+                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                    android:layout_width="0dp"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:layout_height="wrap_content"
+                    android:minHeight="52dp"
+                    android:layout_marginEnd="6dp"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:paddingHorizontal="4dp"
+                    android:text="Tomas"
+                    android:textAllCaps="false"
+                    android:textColor="@color/vital_navy"
+                    android:textSize="15sp"
+                    android:textStyle="bold"
+                    app:cornerRadius="12dp"
+                    app:strokeColor="@color/vital_navy"
+                    app:strokeWidth="2dp" />
 
-                <!-- Quarta (falhou alguma) -->
-                <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginEnd="4dp" android:layout_weight="1" android:gravity="center" android:orientation="vertical">
-                    <TextView android:id="@+id/tvDiaQua" android:layout_width="match_parent" android:layout_height="36dp" android:background="@drawable/bg_dia_falhado" android:gravity="center" android:text="2" android:textColor="@color/vital_navy" android:textSize="16sp" android:textStyle="bold" />
-                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="Q" android:textColor="@color/vital_gray" android:textSize="14sp" />
-                </LinearLayout>
-
-                <!-- Quinta -->
-                <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginEnd="4dp" android:layout_weight="1" android:gravity="center" android:orientation="vertical">
-                    <TextView android:id="@+id/tvDiaQui" android:layout_width="match_parent" android:layout_height="36dp" android:background="@drawable/bg_dia_completo" android:gravity="center" android:text="3" android:textColor="@color/white" android:textSize="16sp" android:textStyle="bold" />
-                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="Q" android:textColor="@color/vital_gray" android:textSize="14sp" />
-                </LinearLayout>
-
-                <!-- Sexta -->
-                <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginEnd="4dp" android:layout_weight="1" android:gravity="center" android:orientation="vertical">
-                    <TextView android:id="@+id/tvDiaSex" android:layout_width="match_parent" android:layout_height="36dp" android:background="@drawable/bg_dia_completo" android:gravity="center" android:text="3" android:textColor="@color/white" android:textSize="16sp" android:textStyle="bold" />
-                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="S" android:textColor="@color/vital_gray" android:textSize="14sp" />
-                </LinearLayout>
-
-                <!-- Sábado (falhou alguma) -->
-                <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginEnd="4dp" android:layout_weight="1" android:gravity="center" android:orientation="vertical">
-                    <TextView android:id="@+id/tvDiaSab" android:layout_width="match_parent" android:layout_height="36dp" android:background="@drawable/bg_dia_falhado" android:gravity="center" android:text="2" android:textColor="@color/vital_navy" android:textSize="16sp" android:textStyle="bold" />
-                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="S" android:textColor="@color/vital_gray" android:textSize="14sp" />
-                </LinearLayout>
-
-                <!-- Domingo -->
-                <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:orientation="vertical">
-                    <TextView android:id="@+id/tvDiaDom" android:layout_width="match_parent" android:layout_height="36dp" android:background="@drawable/bg_dia_completo" android:gravity="center" android:text="2" android:textColor="@color/white" android:textSize="16sp" android:textStyle="bold" />
-                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="D" android:textColor="@color/vital_gray" android:textSize="14sp" />
-                </LinearLayout>
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnFiltroConsultas"
+                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                    android:layout_width="0dp"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:layout_height="wrap_content"
+                    android:minHeight="52dp"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:paddingHorizontal="4dp"
+                    android:text="Consultas"
+                    android:textAllCaps="false"
+                    android:textColor="@color/vital_navy"
+                    android:textSize="15sp"
+                    android:textStyle="bold"
+                    app:cornerRadius="12dp"
+                    app:strokeColor="@color/vital_navy"
+                    app:strokeWidth="2dp" />
             </LinearLayout>
 
-            <!-- Legenda -->
-            <TextView
+            <!-- Lista de Historial -->
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/rvHistorial"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="10dp"
-                android:text="Preenchido = todas tomadas · Contorno = falhou alguma"
-                android:textColor="@color/vital_gray"
-                android:textSize="13sp" />
-
+                android:nestedScrollingEnabled="false"
+                tools:listitem="@layout/item_historial" />
         </LinearLayout>
-    </com.google.android.material.card.MaterialCardView>
-
-    <!-- Filtros: Tudo | Tomas | Consultas -->
-    <LinearLayout
-        android:id="@+id/layoutFiltrosHistorial"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
-        android:orientation="horizontal"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/cardResumoSemanal">
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnFiltroTudo"
-            android:layout_width="0dp"
-            android:insetTop="0dp"
-            android:insetBottom="0dp"
-            android:layout_height="60dp"
-            android:layout_marginEnd="6dp"
-            android:layout_weight="1"
-            android:backgroundTint="@color/vital_navy"
-            android:paddingHorizontal="4dp"
-            android:text="Tudo"
-            android:textAllCaps="false"
-            android:textColor="@color/white"
-            android:textSize="16sp"
-            android:textStyle="bold"
-            app:cornerRadius="12dp" />
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnFiltroTomas"
-            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-            android:layout_width="0dp"
-            android:insetTop="0dp"
-            android:insetBottom="0dp"
-            android:layout_height="60dp"
-            android:layout_marginEnd="6dp"
-            android:layout_weight="1"
-            android:paddingHorizontal="4dp"
-            android:text="Tomas"
-            android:textAllCaps="false"
-            android:textColor="@color/vital_navy"
-            android:textSize="16sp"
-            android:textStyle="bold"
-            app:cornerRadius="12dp"
-            app:strokeColor="@color/vital_navy"
-            app:strokeWidth="2dp" />
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnFiltroConsultas"
-            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-            android:layout_width="0dp"
-            android:insetTop="0dp"
-            android:insetBottom="0dp"
-            android:layout_height="60dp"
-            android:layout_weight="1"
-            android:paddingHorizontal="4dp"
-            android:text="Consultas"
-            android:textAllCaps="false"
-            android:textColor="@color/vital_navy"
-            android:textSize="16sp"
-            android:textStyle="bold"
-            app:cornerRadius="12dp"
-            app:strokeColor="@color/vital_navy"
-            app:strokeWidth="2dp" />
-    </LinearLayout>
-
-    <!-- Lista de Historial -->
-    <androidx.recyclerview.widget.RecyclerView
-        android:id="@+id/rvHistorial"
-        android:layout_width="0dp"
-        android:layout_height="0dp"
-        android:layout_marginVertical="10dp"
-        tools:listitem="@layout/item_historial"
-        app:layout_constraintBottom_toTopOf="@+id/btnAdicionarNota"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/layoutFiltrosHistorial" />
+    </androidx.core.widget.NestedScrollView>
 
     <!-- Botão Fixo em Baixo: + Adicionar nota -->
     <com.google.android.material.button.MaterialButton
@@ -268,7 +290,9 @@
         android:layout_width="0dp"
         android:insetTop="0dp"
         android:insetBottom="0dp"
-        android:layout_height="64dp"
+        android:layout_height="wrap_content"
+        android:minHeight="56dp"
+        android:paddingVertical="10dp"
         android:backgroundTint="@color/white"
         android:text="+  Adicionar nota"
         android:textAllCaps="false"

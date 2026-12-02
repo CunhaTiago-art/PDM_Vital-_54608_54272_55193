@@ -9,6 +9,7 @@ import androidx.core.content.ContextCompat;
 import com.google.android.material.button.MaterialButton;
 
 import pt.ubi.di.pdm.vital.data.SessionManager;
+import pt.ubi.di.pdm.vital.util.EnquadramentoEcra;
 
 public class EntradaActivity extends AppCompatActivity {
 
@@ -18,6 +19,7 @@ public class EntradaActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_entrada);
+        EnquadramentoEcra.aplicar(this);
 
         MaterialButton btnIdoso = findViewById(R.id.btnPerfilIdoso);
         MaterialButton btnCuidador = findViewById(R.id.btnPerfilCuidador);

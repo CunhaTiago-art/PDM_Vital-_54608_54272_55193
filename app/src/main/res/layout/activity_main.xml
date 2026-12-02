@@ -33,14 +33,18 @@
 
     <TextView
         android:id="@+id/tvLogo"
-        android:layout_width="wrap_content"
+        android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_marginStart="10dp"
+        android:layout_marginEnd="8dp"
+        android:ellipsize="end"
+        android:maxLines="1"
         android:text="Vital+"
         android:textColor="@color/vital_navy"
         android:textSize="26sp"
         android:textStyle="bold"
         app:layout_constraintBottom_toBottomOf="@+id/cardLogoIcon"
+        app:layout_constraintEnd_toStartOf="@+id/tvDataHoje"
         app:layout_constraintStart_toEndOf="@+id/cardLogoIcon"
         app:layout_constraintTop_toTopOf="@+id/cardLogoIcon" />
 
@@ -48,6 +52,7 @@
         android:id="@+id/tvDataHoje"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
+        android:maxLines="1"
         android:text="Qui, 19 nov"
         android:textColor="@color/vital_gray"
         android:textSize="18sp"
@@ -55,17 +60,15 @@
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintTop_toTopOf="@+id/cardLogoIcon" />
 
-    <!-- Cartão: PRÓXIMA TOMA -->
-    <com.google.android.material.card.MaterialCardView
-        android:id="@+id/cardProximaToma"
+    <!-- Conteúdo principal com scroll para enquadrar em qualquer tamanho de ecrã -->
+    <androidx.core.widget.NestedScrollView
+        android:id="@+id/scrollMain"
         android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="16dp"
-        app:cardBackgroundColor="@color/white"
-        app:cardCornerRadius="16dp"
-        app:cardElevation="0dp"
-        app:strokeColor="@color/vital_green"
-        app:strokeWidth="2dp"
+        android:layout_height="0dp"
+        android:layout_marginTop="14dp"
+        android:layout_marginBottom="12dp"
+        android:fillViewport="true"
+        app:layout_constraintBottom_toTopOf="@+id/btnComunidade"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@+id/cardLogoIcon">
@@ -73,86 +76,98 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:padding="20dp">
+            android:orientation="vertical">
 
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:letterSpacing="0.05"
-                android:text="PRÓXIMA TOMA"
-                android:textColor="@color/vital_green"
-                android:textSize="16sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/tvHoraToma"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="14:00"
-                android:textColor="@color/vital_navy"
-                android:textSize="@dimen/text_size_hero"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/tvNomeRemedio"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Metformina 500 mg"
-                android:textColor="@color/vital_navy"
-                android:textSize="24sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/tvInstrucaoRemedio"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:text="1 comprimido · com o almoço"
-                android:textColor="@color/vital_gray"
-                android:textSize="18sp" />
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btnJaTomeiDashboard"
+            <!-- Cartão: PRÓXIMA TOMA -->
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/cardProximaToma"
                 android:layout_width="match_parent"
-                android:insetTop="0dp"
-                android:insetBottom="0dp"
+                android:layout_height="wrap_content"
+                app:cardBackgroundColor="@color/white"
+                app:cardCornerRadius="16dp"
+                app:cardElevation="0dp"
+                app:strokeColor="@color/vital_green"
+                app:strokeWidth="2dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="18dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:letterSpacing="0.05"
+                        android:text="PRÓXIMA TOMA"
+                        android:textColor="@color/vital_green"
+                        android:textSize="16sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tvHoraToma"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="14:00"
+                        android:textColor="@color/vital_navy"
+                        android:textSize="@dimen/text_size_hero"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tvNomeRemedio"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="Metformina 500 mg"
+                        android:textColor="@color/vital_navy"
+                        android:textSize="24sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tvInstrucaoRemedio"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:text="1 comprimido · com o almoço"
+                        android:textColor="@color/vital_gray"
+                        android:textSize="18sp" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnJaTomeiDashboard"
+                        android:layout_width="match_parent"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="14dp"
+                        android:backgroundTint="@color/vital_green"
+                        android:minHeight="@dimen/min_touch_target_height"
+                        android:text="✓  JÁ TOMEI"
+                        android:textColor="@color/white"
+                        android:textSize="22sp"
+                        android:textStyle="bold"
+                        app:cornerRadius="12dp" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- Secção: Hoje -->
+            <TextView
+                android:id="@+id/tvTituloHoje"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
-                android:backgroundTint="@color/vital_green"
-                android:minHeight="@dimen/min_touch_target_height"
-                android:text="✓  JÁ TOMEI"
-                android:textColor="@color/white"
-                android:textSize="22sp"
-                android:textStyle="bold"
-                app:cornerRadius="12dp" />
+                android:text="Hoje"
+                android:textColor="@color/vital_navy"
+                android:textSize="20sp"
+                android:textStyle="bold" />
+
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/rvTomasHoje"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:nestedScrollingEnabled="false"
+                tools:listitem="@layout/item_toma_hoje" />
         </LinearLayout>
-    </com.google.android.material.card.MaterialCardView>
-
-    <!-- Secção: Hoje -->
-    <TextView
-        android:id="@+id/tvTituloHoje"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="16dp"
-        android:text="Hoje"
-        android:textColor="@color/vital_navy"
-        android:textSize="20sp"
-        android:textStyle="bold"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/cardProximaToma" />
-
-    <androidx.recyclerview.widget.RecyclerView
-        android:id="@+id/rvTomasHoje"
-        android:layout_width="0dp"
-        android:layout_height="0dp"
-        android:layout_marginTop="4dp"
-        android:layout_marginBottom="12dp"
-        tools:listitem="@layout/item_toma_hoje"
-        app:layout_constraintBottom_toTopOf="@+id/btnComunidade"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/tvTituloHoje" />
+    </androidx.core.widget.NestedScrollView>
 
     <!-- Atalho 1: Botão Comunidade -->
     <com.google.android.material.button.MaterialButton
@@ -163,7 +178,7 @@
         android:layout_marginBottom="10dp"
         android:insetTop="0dp"
         android:insetBottom="0dp"
-        android:minHeight="60dp"
+        android:minHeight="56dp"
         android:text="Comunidade"
         android:textAllCaps="false"
         android:textColor="@color/vital_green"
@@ -186,6 +201,7 @@
         android:id="@+id/layoutBotoesInferiores"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
+        android:baselineAligned="false"
         android:orientation="horizontal"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
@@ -195,12 +211,14 @@
             android:id="@+id/btnAbrirCaixa"
             style="@style/Widget.MaterialComponents.Button.OutlinedButton"
             android:layout_width="0dp"
-            android:layout_height="72dp"
+            android:layout_height="match_parent"
             android:layout_marginEnd="10dp"
             android:layout_weight="1.8"
             android:gravity="start|center_vertical"
             android:insetTop="0dp"
             android:insetBottom="0dp"
+            android:minHeight="64dp"
+            android:paddingVertical="8dp"
             android:text="Caixa de\nRemédios"
             android:textAllCaps="false"
             android:textColor="@color/vital_navy"
@@ -208,8 +226,8 @@
             android:textStyle="bold"
             app:cornerRadius="14dp"
             app:icon="@drawable/ic_medication"
-            app:iconPadding="12dp"
-            app:iconSize="28dp"
+            app:iconPadding="10dp"
+            app:iconSize="26dp"
             app:iconTint="@color/vital_navy"
             app:strokeColor="@color/vital_navy"
             app:strokeWidth="2dp" />
@@ -217,14 +235,16 @@
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnSos"
             android:layout_width="0dp"
-            android:layout_height="72dp"
+            android:layout_height="match_parent"
             android:layout_weight="1"
             android:backgroundTint="@color/vital_red"
             android:insetTop="0dp"
             android:insetBottom="0dp"
+            android:minHeight="64dp"
+            android:paddingHorizontal="8dp"
             android:text="SOS"
             android:textColor="@color/white"
-            android:textSize="26sp"
+            android:textSize="24sp"
             android:textStyle="bold"
             app:cornerRadius="14dp" />
     </LinearLayout>

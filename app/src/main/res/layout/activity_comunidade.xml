@@ -5,6 +5,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/white"
+    android:clipToPadding="false"
     android:fillViewport="true">
 
     <LinearLayout
@@ -19,13 +20,13 @@
             style="@style/Widget.MaterialComponents.Button.TextButton"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:minHeight="72dp"
-            android:minWidth="168dp"
+            android:minHeight="48dp"
+            android:minWidth="120dp"
             android:insetTop="0dp"
             android:insetBottom="0dp"
             android:gravity="start|center_vertical"
-            android:paddingStart="12dp"
-            android:paddingEnd="24dp"
+            android:paddingStart="4dp"
+            android:paddingEnd="16dp"
             android:text="‹  Voltar"
             android:textAllCaps="false"
             android:textColor="@color/vital_navy"
@@ -172,9 +173,9 @@
                         android:clickable="true"
                         android:focusable="true"
                         android:gravity="center"
-                        android:minHeight="56dp"
-                        android:paddingHorizontal="24dp"
-                        android:paddingVertical="12dp"
+                        android:minHeight="48dp"
+                        android:paddingHorizontal="18dp"
+                        android:paddingVertical="10dp"
                         android:text="+ Convidar"
                         android:textColor="@color/vital_navy"
                         android:textSize="16sp"
@@ -189,13 +190,14 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
+            android:baselineAligned="false"
             android:orientation="horizontal">
 
             <!-- Cartão: Historial -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/cardHistorial"
                 android:layout_width="0dp"
-                android:layout_height="170dp"
+                android:layout_height="match_parent"
                 android:layout_marginEnd="8dp"
                 android:layout_weight="1"
                 android:clickable="true"
@@ -210,6 +212,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
                     android:gravity="center"
+                    android:minHeight="152dp"
                     android:orientation="vertical"
                     android:padding="14dp">
 
@@ -244,7 +247,7 @@
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/cardConsultas"
                 android:layout_width="0dp"
-                android:layout_height="170dp"
+                android:layout_height="match_parent"
                 android:layout_marginStart="8dp"
                 android:layout_weight="1"
                 android:clickable="true"
@@ -259,6 +262,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
                     android:gravity="center"
+                    android:minHeight="152dp"
                     android:orientation="vertical"
                     android:padding="14dp">
 
@@ -296,13 +300,14 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
+            android:baselineAligned="false"
             android:orientation="horizontal">
 
             <!-- Cartão: Chat -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/cardChat"
                 android:layout_width="0dp"
-                android:layout_height="170dp"
+                android:layout_height="match_parent"
                 android:layout_marginEnd="8dp"
                 android:layout_weight="1"
                 android:clickable="true"
@@ -317,6 +322,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
                     android:gravity="center"
+                    android:minHeight="152dp"
                     android:orientation="vertical"
                     android:padding="14dp">
 
@@ -353,7 +359,7 @@
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/cardDuvidas"
                 android:layout_width="0dp"
-                android:layout_height="170dp"
+                android:layout_height="match_parent"
                 android:layout_marginStart="8dp"
                 android:layout_weight="1"
                 android:clickable="true"
@@ -368,6 +374,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
                     android:gravity="center"
+                    android:minHeight="152dp"
                     android:orientation="vertical"
                     android:padding="14dp">
 

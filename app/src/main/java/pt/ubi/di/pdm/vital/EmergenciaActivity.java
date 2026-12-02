@@ -12,6 +12,7 @@ import java.util.List;
 import pt.ubi.di.pdm.vital.data.model.Membro;
 import pt.ubi.di.pdm.vital.ui.emergencia.EmergenciaViewModel;
 import pt.ubi.di.pdm.vital.util.Chamadas;
+import pt.ubi.di.pdm.vital.util.EnquadramentoEcra;
 
 /**
  * Emergência.
@@ -34,6 +35,7 @@ public class EmergenciaActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_emergencia);
+        EnquadramentoEcra.aplicar(this);
 
         EmergenciaViewModel modelo = new ViewModelProvider(this).get(EmergenciaViewModel.class);
 

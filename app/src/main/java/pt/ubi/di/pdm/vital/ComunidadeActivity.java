@@ -10,6 +10,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.lifecycle.ViewModelProvider;
 
 import pt.ubi.di.pdm.vital.ui.comunidade.ComunidadeViewModel;
+import pt.ubi.di.pdm.vital.util.EnquadramentoEcra;
 
 /**
  * Comunidade: o centro da rede de apoio.
@@ -24,6 +25,7 @@ public class ComunidadeActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_comunidade);
+        EnquadramentoEcra.aplicar(this);
 
         ComunidadeViewModel modelo = new ViewModelProvider(this).get(ComunidadeViewModel.class);
 

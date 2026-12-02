@@ -12,6 +12,7 @@ import pt.ubi.di.pdm.vital.data.model.EstadoToma;
 import pt.ubi.di.pdm.vital.data.model.TomaDeHoje;
 import pt.ubi.di.pdm.vital.ui.dashboard.DashboardViewModel;
 import pt.ubi.di.pdm.vital.util.DataUtil;
+import pt.ubi.di.pdm.vital.util.EnquadramentoEcra;
 
 /**
  * Ecrã de alarme: "HORA DA MEDICAÇÃO".
@@ -35,6 +36,7 @@ public class AlertaAlarmeActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_alerta_alarme);
+        EnquadramentoEcra.aplicarFundoEscuro(this);
 
         modelo = new ViewModelProvider(this).get(DashboardViewModel.class);
 

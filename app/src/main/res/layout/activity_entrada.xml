@@ -23,7 +23,8 @@
             android:layout_height="wrap_content"
             android:gravity="center_horizontal"
             android:orientation="vertical"
-            android:paddingTop="32dp">
+            android:paddingTop="16dp"
+            android:paddingBottom="8dp">
 
             <!-- Logótipo Vital+ -->
             <com.google.android.material.card.MaterialCardView
@@ -75,6 +76,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="10dp"
+                android:baselineAligned="false"
                 android:orientation="horizontal">
 
                 <com.google.android.material.button.MaterialButton
@@ -82,10 +84,14 @@
                     android:layout_width="0dp"
                     android:insetTop="0dp"
                     android:insetBottom="0dp"
-                    android:layout_height="64dp"
+                    android:layout_height="wrap_content"
+                    android:minHeight="56dp"
                     android:layout_marginEnd="8dp"
                     android:layout_weight="1"
                     android:backgroundTint="@color/vital_green"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:paddingHorizontal="8dp"
                     android:text="✓  Idoso"
                     android:textAllCaps="false"
                     android:textColor="@color/white"
@@ -99,9 +105,13 @@
                     android:layout_width="0dp"
                     android:insetTop="0dp"
                     android:insetBottom="0dp"
-                    android:layout_height="64dp"
+                    android:layout_height="wrap_content"
+                    android:minHeight="56dp"
                     android:layout_marginStart="8dp"
                     android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:paddingHorizontal="8dp"
                     android:text="Cuidador"
                     android:textAllCaps="false"
                     android:textColor="@color/vital_navy"
@@ -169,11 +179,13 @@
         android:layout_width="0dp"
         android:insetTop="0dp"
         android:insetBottom="0dp"
-        android:layout_height="72dp"
+        android:layout_height="wrap_content"
+        android:minHeight="64dp"
+        android:paddingVertical="12dp"
         android:backgroundTint="@color/vital_green"
         android:text="ENTRAR"
         android:textColor="@color/white"
-        android:textSize="24sp"
+        android:textSize="22sp"
         android:textStyle="bold"
         app:cornerRadius="16dp"
         app:layout_constraintBottom_toBottomOf="parent"

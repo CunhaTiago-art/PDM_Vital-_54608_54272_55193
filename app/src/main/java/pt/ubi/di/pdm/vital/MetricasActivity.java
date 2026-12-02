@@ -16,6 +16,7 @@ import pt.ubi.di.pdm.vital.data.model.MetricaSaude;
 import pt.ubi.di.pdm.vital.data.model.TipoMetrica;
 import pt.ubi.di.pdm.vital.ui.metricas.MetricasAdapter;
 import pt.ubi.di.pdm.vital.ui.metricas.MetricasViewModel;
+import pt.ubi.di.pdm.vital.util.EnquadramentoEcra;
 
 /**
  * Saúde: registo e historial de métricas.
@@ -33,6 +34,7 @@ public class MetricasActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_metricas);
+        EnquadramentoEcra.aplicar(this);
 
         modelo = new ViewModelProvider(this).get(MetricasViewModel.class);
 

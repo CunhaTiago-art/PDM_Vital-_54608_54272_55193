@@ -21,6 +21,7 @@ import java.util.List;
 
 import pt.ubi.di.pdm.vital.data.model.ResumoDia;
 import pt.ubi.di.pdm.vital.util.DataUtil;
+import pt.ubi.di.pdm.vital.util.EnquadramentoEcra;
 import pt.ubi.di.pdm.vital.ui.historial.HistorialAdapter;
 import pt.ubi.di.pdm.vital.ui.historial.HistorialViewModel;
 
@@ -45,6 +46,7 @@ public class HistorialActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_historial);
+        EnquadramentoEcra.aplicar(this);
 
         modelo = new ViewModelProvider(this).get(HistorialViewModel.class);
 

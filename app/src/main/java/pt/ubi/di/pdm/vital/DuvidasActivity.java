@@ -21,6 +21,7 @@ import pt.ubi.di.pdm.vital.data.model.CategoriaDuvida;
 import pt.ubi.di.pdm.vital.data.model.DuvidaResumo;
 import pt.ubi.di.pdm.vital.ui.duvidas.DuvidasAdapter;
 import pt.ubi.di.pdm.vital.ui.duvidas.DuvidasViewModel;
+import pt.ubi.di.pdm.vital.util.EnquadramentoEcra;
 
 /**
  * Dúvidas e ajuda.
@@ -41,6 +42,7 @@ public class DuvidasActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_duvidas);
+        EnquadramentoEcra.aplicar(this);
 
         modelo = new ViewModelProvider(this).get(DuvidasViewModel.class);
 

@@ -16,6 +16,7 @@ import java.util.List;
 import pt.ubi.di.pdm.vital.data.model.Membro;
 import pt.ubi.di.pdm.vital.ui.chat.ChatAdapter;
 import pt.ubi.di.pdm.vital.ui.chat.ChatViewModel;
+import pt.ubi.di.pdm.vital.util.EnquadramentoEcra;
 
 /**
  * Chat da família.
@@ -35,6 +36,7 @@ public class ChatFamiliaActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_chat_familia);
+        EnquadramentoEcra.aplicar(this);
 
         modelo = new ViewModelProvider(this).get(ChatViewModel.class);
 

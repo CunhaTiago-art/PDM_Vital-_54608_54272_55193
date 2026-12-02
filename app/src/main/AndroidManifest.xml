@@ -44,7 +44,8 @@
 
         <activity
             android:name=".EntradaActivity"
-            android:exported="true">
+            android:exported="true"
+            android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -57,7 +58,10 @@
             android:windowSoftInputMode="adjustResize" />
 
         <activity android:name=".CaixaRemediosActivity" android:exported="false" />
-        <activity android:name=".AdicionarRemedioActivity" android:exported="false" />
+        <activity
+            android:name=".AdicionarRemedioActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
         <activity
             android:name=".AlertaAlarmeActivity"
             android:exported="false"
@@ -67,9 +71,18 @@
         <activity android:name=".ComunidadeActivity" android:exported="false" />
         <activity android:name=".HistorialActivity" android:exported="false" />
         <activity android:name=".ConsultasActivity" android:exported="false" />
-        <activity android:name=".MarcarConsultaActivity" android:exported="false" />
-        <activity android:name=".ChatFamiliaActivity" android:exported="false" />
-        <activity android:name=".DuvidasActivity" android:exported="false" />
+        <activity
+            android:name=".MarcarConsultaActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".ChatFamiliaActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".DuvidasActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
         <activity android:name=".MetricasActivity" android:exported="false" />
 
         <!-- Alarmes: disparo da toma, botões da notificação e reposição após reiniciar -->

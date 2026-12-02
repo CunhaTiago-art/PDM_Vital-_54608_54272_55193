@@ -28,6 +28,7 @@ import java.util.Locale;
 import pt.ubi.di.pdm.vital.data.model.TomaDeHoje;
 import pt.ubi.di.pdm.vital.util.Chamadas;
 import pt.ubi.di.pdm.vital.util.DataUtil;
+import pt.ubi.di.pdm.vital.util.EnquadramentoEcra;
 import pt.ubi.di.pdm.vital.ui.dashboard.DashboardViewModel;
 import pt.ubi.di.pdm.vital.ui.dashboard.TomasHojeAdapter;
 
@@ -45,6 +46,7 @@ public class MainActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
+        EnquadramentoEcra.aplicar(this);
 
         modelo = new ViewModelProvider(this).get(DashboardViewModel.class);
 

@@ -25,6 +25,7 @@ import pt.ubi.di.pdm.vital.data.model.MedicamentoComHorarios;
 import pt.ubi.di.pdm.vital.ui.caixa.CaixaViewModel;
 import pt.ubi.di.pdm.vital.util.DataUtil;
 import pt.ubi.di.pdm.vital.util.DiasSemana;
+import pt.ubi.di.pdm.vital.util.EnquadramentoEcra;
 
 /**
  * Formulário de medicamento, usado para criar e para editar.
@@ -54,6 +55,7 @@ public class AdicionarRemedioActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_adicionar_remedio);
+        EnquadramentoEcra.aplicar(this);
 
         modelo = new ViewModelProvider(this).get(CaixaViewModel.class);
         medicamentoId = getIntent().getLongExtra(EXTRA_MEDICAMENTO_ID, 0L);

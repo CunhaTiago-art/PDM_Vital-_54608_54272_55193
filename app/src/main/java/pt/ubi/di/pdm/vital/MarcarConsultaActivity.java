@@ -23,6 +23,7 @@ import pt.ubi.di.pdm.vital.data.model.Membro;
 import pt.ubi.di.pdm.vital.data.model.PapelMembro;
 import pt.ubi.di.pdm.vital.ui.consultas.ConsultasViewModel;
 import pt.ubi.di.pdm.vital.util.DataUtil;
+import pt.ubi.di.pdm.vital.util.EnquadramentoEcra;
 
 /** Formulário "Marcar consulta". Grava na base de dados e volta atrás. */
 public class MarcarConsultaActivity extends AppCompatActivity {
@@ -50,6 +51,7 @@ public class MarcarConsultaActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_marcar_consulta);
+        EnquadramentoEcra.aplicar(this);
 
         modelo = new ViewModelProvider(this).get(ConsultasViewModel.class);
 
