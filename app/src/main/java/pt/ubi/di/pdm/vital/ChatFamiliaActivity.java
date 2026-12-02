@@ -1,10 +1,15 @@
 package pt.ubi.di.pdm.vital;
 
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
 import android.os.Bundle;
+import android.speech.RecognizerIntent;
 import android.widget.EditText;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.LinearLayoutManager;
@@ -32,6 +37,29 @@ public class ChatFamiliaActivity extends AppCompatActivity {
     private ChatViewModel modelo;
     private ChatAdapter adaptador;
     private RecyclerView lista;
+    private EditText etMensagem;
+
+    private final ActivityResultLauncher<Intent> lancarDitadoVoz =
+            registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), resultado -> {
+                if (resultado.getResultCode() != RESULT_OK || resultado.getData() == null) {
+                    return;
+                }
+                ArrayList<String> resultados = resultado.getData()
+                        .getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
+                if (resultados == null || resultados.isEmpty()) {
+                    return;
+                }
+                String falado = resultados.get(0);
+                if (falado == null || falado.trim().isEmpty()) {
+                    return;
+                }
+                String atual = etMensagem.getText().toString();
+                String novoTexto = atual.trim().isEmpty()
+                        ? falado.trim()
+                        : atual.trim() + " " + falado.trim();
+                etMensagem.setText(novoTexto);
+                etMensagem.setSelection(novoTexto.length());
+            });
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -41,7 +69,7 @@ public class ChatFamiliaActivity extends AppCompatActivity {
 
         modelo = new ViewModelProvider(this).get(ChatViewModel.class);
 
-        EditText etMensagem = findViewById(R.id.etMensagemChat);
+        etMensagem = findViewById(R.id.etMensagemChat);
         TextView tvMembros = findViewById(R.id.tvMembrosChat);
         lista = findViewById(R.id.rvChatMensagens);
 
@@ -89,12 +117,25 @@ public class ChatFamiliaActivity extends AppCompatActivity {
             etMensagem.setText("");
         });
 
-        findViewById(R.id.btnVozChat).setOnClickListener(v ->
-                Toast.makeText(this, "Gravação de voz (a integrar).", Toast.LENGTH_SHORT).show()
-        );
+        findViewById(R.id.btnVozChat).setOnClickListener(v -> iniciarDitadoVoz());
 
         // Ao abrir o chat, as mensagens deixam de estar por ler
         modelo.marcarComoLido();
+    }
+
+    private void iniciarDitadoVoz() {
+        Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+                RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "pt-PT");
+        intent.putExtra(RecognizerIntent.EXTRA_PROMPT, "Fale a sua mensagem...");
+        try {
+            lancarDitadoVoz.launch(intent);
+        } catch (ActivityNotFoundException e) {
+            Toast.makeText(this,
+                    "Reconhecimento de voz não disponível neste telemóvel.",
+                    Toast.LENGTH_LONG).show();
+        }
     }
 
     @Override

@@ -2,8 +2,13 @@ package pt.ubi.di.pdm.vital;
 
 import android.net.Uri;
 import android.os.Bundle;
+import android.text.InputType;
 import android.view.View;
+import android.widget.ArrayAdapter;
+import android.widget.EditText;
 import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -11,13 +16,16 @@ import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
 import androidx.lifecycle.ViewModelProvider;
 
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 
+import pt.ubi.di.pdm.vital.data.SessionManager;
 import pt.ubi.di.pdm.vital.data.model.Membro;
+import pt.ubi.di.pdm.vital.data.model.PapelMembro;
 import pt.ubi.di.pdm.vital.ui.emergencia.EmergenciaViewModel;
 import pt.ubi.di.pdm.vital.util.Chamadas;
 import pt.ubi.di.pdm.vital.util.EnquadramentoEcra;
@@ -36,6 +44,16 @@ import pt.ubi.di.pdm.vital.util.FotosUtil;
  * uma chamada.
  */
 public class EmergenciaActivity extends AppCompatActivity {
+
+    private static final PapelMembro[] PAPEIS_REDE = {
+            PapelMembro.FILHA,
+            PapelMembro.FILHO,
+            PapelMembro.NETO,
+            PapelMembro.NETA,
+            PapelMembro.ENFERMEIRO,
+            PapelMembro.MEDICO,
+            PapelMembro.CUIDADOR
+    };
 
     private EmergenciaViewModel modelo;
     private Membro membroPrincipal;
@@ -78,6 +96,18 @@ public class EmergenciaActivity extends AppCompatActivity {
 
         modelo = new ViewModelProvider(this).get(EmergenciaViewModel.class);
 
+        boolean modoCuidador = !new SessionManager(this).isIdoso();
+
+        TextView tvTitulo = findViewById(R.id.tvTituloEmergencia);
+        TextView tvInstrucao = findViewById(R.id.tvInstrucaoEmergencia);
+        View btnLigar112 = findViewById(R.id.btnLigar112);
+
+        if (modoCuidador) {
+            tvTitulo.setText("Gerir Contactos de Emergência");
+            tvInstrucao.setText("Toque num contacto para editar ou adicionar. Toque na foto para a alterar.");
+            btnLigar112.setVisibility(View.GONE);
+        }
+
         TextView tvNomePrincipal = findViewById(R.id.tvNomeContactoPrincipal);
         TextView tvNumeroPrincipal = findViewById(R.id.tvNumeroContactoPrincipal);
         ImageView ivFotoPrincipal = findViewById(R.id.ivFotoContactoPrincipal);
@@ -104,7 +134,7 @@ public class EmergenciaActivity extends AppCompatActivity {
                         ivFotoPrincipal, tvFotoPrincipal, membroPrincipal.getFotoUri());
             } else {
                 tvNomePrincipal.setText("Sem contacto principal");
-                tvNumeroPrincipal.setText("—");
+                tvNumeroPrincipal.setText("Toque para adicionar");
                 numeroPrincipal = null;
                 btnLigarPrincipal.setVisibility(View.GONE);
                 FotosUtil.mostrarFotoOuPlaceholder(ivFotoPrincipal, tvFotoPrincipal, null);
@@ -119,28 +149,64 @@ public class EmergenciaActivity extends AppCompatActivity {
                         ivFotoSegundo, tvFotoSegundo, membroSegundo.getFotoUri());
             } else {
                 tvNomeSegundo.setText("Sem segundo contacto");
-                tvNumeroSegundo.setText("—");
+                tvNumeroSegundo.setText("Toque para adicionar");
                 numeroSegundo = null;
                 btnLigarSecundario.setVisibility(View.GONE);
                 FotosUtil.mostrarFotoOuPlaceholder(ivFotoSegundo, tvFotoSegundo, null);
             }
         });
 
+        View cardContactoPrincipal = findViewById(R.id.cardContactoPrincipal);
+        cardContactoPrincipal.setOnClickListener(v -> {
+            if (modoCuidador || membroPrincipal == null) {
+                mostrarDialogoContacto(membroPrincipal, 1);
+            } else {
+                ligar(numeroPrincipal);
+            }
+        });
+        cardContactoPrincipal.setOnLongClickListener(v -> {
+            if (membroPrincipal != null) {
+                mostrarDialogoContacto(membroPrincipal, 1);
+                return true;
+            }
+            return false;
+        });
+
+        View cardSegundoContacto = findViewById(R.id.cardSegundoContacto);
+        cardSegundoContacto.setOnClickListener(v -> {
+            if (modoCuidador || membroSegundo == null) {
+                mostrarDialogoContacto(membroSegundo, 2);
+            } else {
+                ligar(numeroSegundo);
+            }
+        });
+        cardSegundoContacto.setOnLongClickListener(v -> {
+            if (membroSegundo != null) {
+                mostrarDialogoContacto(membroSegundo, 2);
+                return true;
+            }
+            return false;
+        });
+
         findViewById(R.id.cardFotoContactoPrincipal).setOnClickListener(v -> {
             if (membroPrincipal != null) {
                 mostrarDialogoFoto(membroPrincipal);
+            } else {
+                mostrarDialogoContacto(null, 1);
             }
         });
 
         findViewById(R.id.cardFotoSegundoContacto).setOnClickListener(v -> {
             if (membroSegundo != null) {
                 mostrarDialogoFoto(membroSegundo);
+            } else {
+                mostrarDialogoContacto(null, 2);
             }
         });
 
         btnLigarPrincipal.setOnClickListener(v -> ligar(numeroPrincipal));
         btnLigarSecundario.setOnClickListener(v -> ligar(numeroSegundo));
-        findViewById(R.id.btnLigar112).setOnClickListener(v -> ligar("112"));
+        btnLigar112.setOnClickListener(v -> ligar("112"));
         findViewById(R.id.btnVoltarEmergencia).setOnClickListener(v -> finish());
     }
 
@@ -177,6 +243,123 @@ public class EmergenciaActivity extends AppCompatActivity {
         if (antiga != null && !antiga.equals(novoCaminho)) {
             FotosUtil.apagarFoto(antiga);
         }
+    }
+
+    private void mostrarDialogoContacto(Membro existente, int ordemSeNovo) {
+        boolean editar = existente != null;
+        int pad = dp(20);
+
+        LinearLayout container = new LinearLayout(this);
+        container.setOrientation(LinearLayout.VERTICAL);
+        container.setPadding(pad, dp(12), pad, 0);
+
+        EditText etNome = new EditText(this);
+        etNome.setHint("Nome (ex.: Ana)");
+        etNome.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
+        etNome.setTextSize(18f);
+        if (editar && existente.getNome() != null) {
+            etNome.setText(existente.getNome());
+        }
+        container.addView(etNome);
+
+        TextView tvLabelPapel = new TextView(this);
+        tvLabelPapel.setText("Papel na rede");
+        tvLabelPapel.setTextSize(14f);
+        tvLabelPapel.setTextColor(ContextCompat.getColor(this, R.color.vital_gray));
+        tvLabelPapel.setPadding(0, dp(12), 0, dp(4));
+        container.addView(tvLabelPapel);
+
+        List<String> etiquetas = new ArrayList<>();
+        int indiceSelecionado = 0;
+        for (int i = 0; i < PAPEIS_REDE.length; i++) {
+            etiquetas.add(PAPEIS_REDE[i].getEtiqueta());
+            if (editar && existente.getPapel() == PAPEIS_REDE[i]) {
+                indiceSelecionado = i;
+            }
+        }
+        Spinner spPapel = new Spinner(this);
+        ArrayAdapter<String> adapterPapel = new ArrayAdapter<>(
+                this, android.R.layout.simple_spinner_dropdown_item, etiquetas);
+        spPapel.setAdapter(adapterPapel);
+        spPapel.setSelection(indiceSelecionado);
+        container.addView(spPapel);
+
+        EditText etTelefone = new EditText(this);
+        etTelefone.setHint("Telefone (ex.: 912 345 678)");
+        etTelefone.setInputType(InputType.TYPE_CLASS_PHONE);
+        etTelefone.setTextSize(18f);
+        if (editar && existente.getTelefone() != null) {
+            etTelefone.setText(existente.getTelefone());
+        }
+        LinearLayout.LayoutParams lpTel = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        lpTel.topMargin = dp(10);
+        etTelefone.setLayoutParams(lpTel);
+        container.addView(etTelefone);
+
+        String titulo;
+        if (editar) {
+            titulo = "Editar contacto de emergência";
+        } else {
+            titulo = ordemSeNovo == 1
+                    ? "Adicionar contacto principal"
+                    : "Adicionar segundo contacto";
+        }
+
+        AlertDialog.Builder builder = new AlertDialog.Builder(this)
+                .setTitle(titulo)
+                .setView(container)
+                .setNegativeButton("Cancelar", null)
+                .setPositiveButton("Guardar", (d, w) -> {
+                    String nome = etNome.getText().toString().trim();
+                    if (nome.isEmpty()) {
+                        Toast.makeText(this, "Indique o nome do contacto.", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    String tel = etTelefone.getText().toString().trim();
+                    if (tel.isEmpty()) {
+                        Toast.makeText(this, "Indique o número de telefone.", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    Membro alvo = editar ? existente : new Membro();
+                    alvo.setNome(nome);
+                    alvo.setPapel(PAPEIS_REDE[spPapel.getSelectedItemPosition()]);
+                    alvo.setTelefone(tel);
+                    if (!editar) {
+                        alvo.setOrdemEmergencia(ordemSeNovo);
+                        alvo.setPodeVerHistorial(true);
+                        alvo.setRecebeAvisos(true);
+                    }
+                    modelo.guardarMembro(alvo);
+                    Toast.makeText(this,
+                            editar ? "Contacto atualizado." : "Contacto de emergência adicionado.",
+                            Toast.LENGTH_SHORT).show();
+                });
+
+        if (editar) {
+            builder.setNeutralButton("Remover", (d, w) -> confirmarRemocaoContacto(existente));
+        }
+
+        builder.show();
+    }
+
+    private void confirmarRemocaoContacto(Membro membro) {
+        new AlertDialog.Builder(this)
+                .setTitle("Remover contacto de emergência")
+                .setMessage("Remover " + membro.getNome()
+                        + " dos contactos de emergência? Continuará disponível na Comunidade.")
+                .setNegativeButton("Cancelar", null)
+                .setPositiveButton("Remover", (d, w) -> {
+                    membro.setOrdemEmergencia(0);
+                    modelo.guardarMembro(membro);
+                    Toast.makeText(this, "Contacto removido da emergência.", Toast.LENGTH_SHORT).show();
+                })
+                .show();
+    }
+
+    private int dp(int valor) {
+        return Math.round(valor * getResources().getDisplayMetrics().density);
     }
 
     private Membro contacto(List<Membro> contactos, int indice) {

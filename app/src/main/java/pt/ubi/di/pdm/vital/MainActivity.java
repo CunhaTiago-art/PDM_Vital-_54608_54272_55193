@@ -8,6 +8,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
+import android.util.TypedValue;
 import android.view.HapticFeedbackConstants;
 import android.view.View;
 import android.widget.TextView;
@@ -121,15 +122,17 @@ public class MainActivity extends AppCompatActivity {
                 startActivity(new Intent(this, CaixaRemediosActivity.class)));
 
         // SOS: um toque abre o ecrã Emergência (contactos e 112);
-        // premir sem largar abre logo o marcador com o contacto principal.
+        // em Modo Idoso, premir sem largar abre logo o marcador com o contacto principal.
         View btnSos = findViewById(R.id.btnSos);
         btnSos.setOnClickListener(v ->
                 startActivity(new Intent(this, EmergenciaActivity.class)));
-        btnSos.setOnLongClickListener(v -> {
-            v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
-            ligarContactoPrincipal();
-            return true;
-        });
+        if (!modoCuidador) {
+            btnSos.setOnLongClickListener(v -> {
+                v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+                ligarContactoPrincipal();
+                return true;
+            });
+        }
 
         findViewById(R.id.btnComunidade).setOnClickListener(v ->
                 startActivity(new Intent(this, ComunidadeActivity.class)));
@@ -209,6 +212,16 @@ public class MainActivity extends AppCompatActivity {
             tvEtiqueta.setText("PRÓXIMA TOMA DO UTENTE");
             tvEtiqueta.setTextColor(navy);
             btnJaTomei.setBackgroundTintList(ColorStateList.valueOf(navy));
+
+            MaterialButton btnSos = findViewById(R.id.btnSos);
+            btnSos.setBackgroundTintList(ColorStateList.valueOf(navy));
+            btnSos.setText("Contactos");
+            btnSos.setAllCaps(false);
+            btnSos.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f);
+            btnSos.setOnLongClickListener(null);
+            btnSos.setLongClickable(false);
+            btnSos.setOnClickListener(v ->
+                    startActivity(new Intent(this, EmergenciaActivity.class)));
 
             findViewById(R.id.btnCuidadorHistorial).setOnClickListener(v ->
                     startActivity(new Intent(this, HistorialActivity.class)));

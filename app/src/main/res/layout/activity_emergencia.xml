@@ -44,6 +44,7 @@
 
             <!-- Título -->
             <TextView
+                android:id="@+id/tvTituloEmergencia"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
@@ -54,6 +55,7 @@
 
             <!-- Instrução -->
             <TextView
+                android:id="@+id/tvInstrucaoEmergencia"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
@@ -63,9 +65,12 @@
 
             <!-- Cartão: CONTACTO PRINCIPAL (Contorno vermelho) -->
             <com.google.android.material.card.MaterialCardView
+                android:id="@+id/cardContactoPrincipal"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
+                android:clickable="true"
+                android:focusable="true"
                 app:cardBackgroundColor="@color/white"
                 app:cardCornerRadius="16dp"
                 app:cardElevation="0dp"
@@ -170,9 +175,12 @@
 
             <!-- Cartão: SEGUNDO CONTACTO -->
             <com.google.android.material.card.MaterialCardView
+                android:id="@+id/cardSegundoContacto"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
+                android:clickable="true"
+                android:focusable="true"
                 app:cardBackgroundColor="@color/white"
                 app:cardCornerRadius="16dp"
                 app:cardElevation="0dp"
