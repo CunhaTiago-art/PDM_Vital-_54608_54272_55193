@@ -116,6 +116,16 @@ Métodos principais de `VitalRepository`, por ecrã.
 
 ---
 
+## Integração de UI Completa (Elemento 1 -> Elemento 2)
+
+**Feito:**
+A substituição dos textos falsos (hardcoded) nas Activities por chamadas aos `ViewModels` já está feita. Os ecrãs desenhados pelo Elemento 1 reagem agora à base de dados Room (Elemento 2) e atualizam sozinhos a interface. Os *Toasts* foram substituídos pelas ações definitivas (ex: confirmar uma toma ou enviar uma mensagem verdadeira).
+
+**O que falta fazer:**
+1. Gerar o APK final: Preparar a chave de release (`keystore.properties`), compilar e instalar a versão final num telemóvel para um último teste real (testes Beta de fim-a-fim).
+
+---
+
 ## Para quem vai fazer os alarmes
 
 As tomas **já estão todas geradas** na tabela `registo_tomas`, com data prevista
