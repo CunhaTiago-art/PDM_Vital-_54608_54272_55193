@@ -65,18 +65,34 @@
                 android:textStyle="bold" />
 
             <!-- Caixa: foto do medicamento -->
-            <TextView
-                android:id="@+id/tvFotoMedicamentoAlerta"
+            <com.google.android.material.card.MaterialCardView
                 android:layout_width="140dp"
                 android:layout_height="140dp"
                 android:layout_marginTop="16dp"
-                android:background="@drawable/bg_foto_placeholder_white"
-                android:gravity="center"
-                android:padding="12dp"
-                android:text="foto do\nmedicamento"
-                android:textColor="@color/white"
-                android:textSize="16sp"
-                android:textStyle="bold" />
+                app:cardBackgroundColor="@android:color/transparent"
+                app:cardCornerRadius="16dp"
+                app:cardElevation="0dp">
+
+                <TextView
+                    android:id="@+id/tvFotoMedicamentoAlerta"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@drawable/bg_foto_placeholder_white"
+                    android:gravity="center"
+                    android:padding="12dp"
+                    android:text="foto do\nmedicamento"
+                    android:textColor="@color/white"
+                    android:textSize="16sp"
+                    android:textStyle="bold" />
+
+                <ImageView
+                    android:id="@+id/ivFotoMedicamentoAlerta"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:contentDescription="Foto do medicamento"
+                    android:scaleType="centerCrop"
+                    android:visibility="gone" />
+            </com.google.android.material.card.MaterialCardView>
 
             <!-- Nome do Medicamento -->
             <TextView

@@ -218,7 +218,7 @@ public class BaseDeDadosTest {
         inserirNota(membro, "Beber mais água");
 
         List<EventoHistorial> tudo = EsperarLiveData.valorDe(
-                tomaDao.observarHistorial("TUDO"));
+                tomaDao.observarHistorial("TUDO", System.currentTimeMillis()));
 
         assertEquals(3, tudo.size());
         assertTrue(contem(tudo, "TOMA"));
@@ -234,7 +234,7 @@ public class BaseDeDadosTest {
         inserirConsulta("Cardiologia", agoraMenos(24));
 
         List<EventoHistorial> soConsultas = EsperarLiveData.valorDe(
-                tomaDao.observarHistorial("CONSULTA"));
+                tomaDao.observarHistorial("CONSULTA", System.currentTimeMillis()));
 
         assertEquals(1, soConsultas.size());
         assertEquals("CONSULTA", soConsultas.get(0).tipo);
@@ -248,7 +248,7 @@ public class BaseDeDadosTest {
         inserirToma(medico, horario, agoraMenos(2), EstadoToma.TOMADA);
 
         List<EventoHistorial> tudo = EsperarLiveData.valorDe(
-                tomaDao.observarHistorial("TUDO"));
+                tomaDao.observarHistorial("TUDO", System.currentTimeMillis()));
 
         assertTrue(tudo.get(0).dataHora > tudo.get(1).dataHora);
     }

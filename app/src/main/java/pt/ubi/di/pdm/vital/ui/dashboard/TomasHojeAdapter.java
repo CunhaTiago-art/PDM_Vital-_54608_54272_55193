@@ -76,8 +76,16 @@ public class TomasHojeAdapter extends RecyclerView.Adapter<TomasHojeAdapter.Linh
             cor = R.color.vital_red;
         } else {
             long faltam = toma.registo.getDataPrevista() - System.currentTimeMillis();
-            texto = faltam <= EM_BREVE_MS ? "⏱ Em breve" : "⏱ Pendente";
-            cor = R.color.vital_gray;
+            if (faltam < 0) {
+                texto = "⏱ Por confirmar";
+                cor = R.color.vital_red;
+            } else if (faltam <= EM_BREVE_MS) {
+                texto = "⏱ Em breve";
+                cor = R.color.vital_gray;
+            } else {
+                texto = "⏱ Pendente";
+                cor = R.color.vital_gray;
+            }
         }
 
         holder.estado.setText(texto);

@@ -119,6 +119,11 @@ public class SessionManager {
 
     /** Apaga a sessão sem tocar nos dados clínicos guardados no Room. */
     public void terminarSessao() {
-        prefs.edit().remove(MEMBRO_ID).remove(NOME).remove(PERFIL).apply();
+        prefs.edit()
+                .remove(MEMBRO_ID)
+                .remove(UID_REMOTO)
+                .remove(NOME)
+                .remove(PERFIL)
+                .apply();
     }
 }

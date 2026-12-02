@@ -1,6 +1,8 @@
 package pt.ubi.di.pdm.vital;
 
 import android.os.Bundle;
+import android.view.View;
+import android.widget.ImageView;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -13,6 +15,7 @@ import pt.ubi.di.pdm.vital.data.model.TomaDeHoje;
 import pt.ubi.di.pdm.vital.ui.dashboard.DashboardViewModel;
 import pt.ubi.di.pdm.vital.util.DataUtil;
 import pt.ubi.di.pdm.vital.util.EnquadramentoEcra;
+import pt.ubi.di.pdm.vital.util.FotosUtil;
 
 /**
  * Ecrã de alarme: "HORA DA MEDICAÇÃO".
@@ -43,6 +46,8 @@ public class AlertaAlarmeActivity extends AppCompatActivity {
         TextView tvHora = findViewById(R.id.tvAlertaHora);
         TextView tvNome = findViewById(R.id.tvAlertaNomeMed);
         TextView tvDose = findViewById(R.id.tvAlertaDoseMed);
+        ImageView ivFoto = findViewById(R.id.ivFotoMedicamentoAlerta);
+        View tvFotoPlaceholder = findViewById(R.id.tvFotoMedicamentoAlerta);
 
         long pedido = getIntent().getLongExtra(EXTRA_REGISTO_ID, 0L);
 
@@ -67,11 +72,13 @@ public class AlertaAlarmeActivity extends AppCompatActivity {
                 tvHora.setText("--:--");
                 tvNome.setText("Sem tomas por confirmar");
                 tvDose.setText("");
+                FotosUtil.mostrarFotoOuPlaceholder(ivFoto, tvFotoPlaceholder, null);
                 return;
             }
             tvHora.setText(DataUtil.formatarHora(proxima.registo.getDataPrevista()));
             tvNome.setText(proxima.getNomeCompleto());
             tvDose.setText(proxima.getDescricao());
+            FotosUtil.mostrarFotoOuPlaceholder(ivFoto, tvFotoPlaceholder, proxima.fotoUri);
         });
 
         findViewById(R.id.btnConfirmarToma).setOnClickListener(v -> {
@@ -92,6 +99,11 @@ public class AlertaAlarmeActivity extends AppCompatActivity {
         findViewById(R.id.btnAdiarToma).setOnClickListener(v -> {
             if (toma == null) {
                 finish();
+                return;
+            }
+            if (!modelo.podeConfirmar(toma)) {
+                Toast.makeText(this, "Ainda não são horas desta toma.",
+                        Toast.LENGTH_LONG).show();
                 return;
             }
             modelo.adiar(toma.registo.getId(), MINUTOS_ADIAR);

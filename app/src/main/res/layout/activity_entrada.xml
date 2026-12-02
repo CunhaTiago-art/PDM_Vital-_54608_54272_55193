@@ -11,9 +11,9 @@
         android:id="@+id/scrollEntrada"
         android:layout_width="0dp"
         android:layout_height="0dp"
-        android:layout_marginBottom="16dp"
+        android:layout_marginBottom="12dp"
         android:fillViewport="true"
-        app:layout_constraintBottom_toTopOf="@+id/btnEntrarApp"
+        app:layout_constraintBottom_toTopOf="@+id/tvSeloPrivacidade"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent">
@@ -23,15 +23,15 @@
             android:layout_height="wrap_content"
             android:gravity="center_horizontal"
             android:orientation="vertical"
-            android:paddingTop="16dp"
+            android:paddingTop="12dp"
             android:paddingBottom="8dp">
 
             <!-- Logótipo Vital+ -->
             <com.google.android.material.card.MaterialCardView
-                android:layout_width="84dp"
-                android:layout_height="84dp"
+                android:layout_width="76dp"
+                android:layout_height="76dp"
                 app:cardBackgroundColor="@color/vital_green"
-                app:cardCornerRadius="22dp"
+                app:cardCornerRadius="20dp"
                 app:cardElevation="0dp">
 
                 <TextView
@@ -40,33 +40,79 @@
                     android:gravity="center"
                     android:text="+"
                     android:textColor="@color/white"
-                    android:textSize="54sp"
+                    android:textSize="48sp"
                     android:textStyle="bold" />
             </com.google.android.material.card.MaterialCardView>
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="14dp"
+                android:layout_marginTop="10dp"
                 android:text="Vital+"
                 android:textColor="@color/vital_navy"
-                android:textSize="38sp"
+                android:textSize="36sp"
                 android:textStyle="bold" />
 
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
+                android:layout_marginTop="4dp"
                 android:gravity="center"
                 android:text="A sua medicação e apoio familiar,\nsempre à mão."
                 android:textColor="@color/vital_gray"
-                android:textSize="18sp" />
+                android:textSize="17sp" />
+
+            <!-- Cartão de acesso rápido (visível apenas se já existir sessão guardada) -->
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/cardContinuarSessao"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="20dp"
+                android:visibility="gone"
+                app:cardBackgroundColor="#F0F9F4"
+                app:cardCornerRadius="16dp"
+                app:cardElevation="0dp"
+                app:strokeColor="@color/vital_green"
+                app:strokeWidth="2dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="14dp">
+
+                    <TextView
+                        android:id="@+id/tvResumoSessao"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="Sessão anterior: Maria (Idoso)"
+                        android:textColor="@color/vital_navy"
+                        android:textSize="17sp"
+                        android:textStyle="bold" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnContinuarSessao"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:backgroundTint="@color/vital_green"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:minHeight="52dp"
+                        android:text="Continuar como Maria →"
+                        android:textAllCaps="false"
+                        android:textColor="@color/white"
+                        android:textSize="18sp"
+                        android:textStyle="bold"
+                        app:cornerRadius="12dp" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
 
             <!-- Seleção de Perfil -->
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="32dp"
+                android:layout_marginTop="24dp"
                 android:text="Quem vai usar este telemóvel?"
                 android:textColor="@color/vital_navy"
                 android:textSize="18sp"
@@ -82,15 +128,15 @@
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnPerfilIdoso"
                     android:layout_width="0dp"
-                    android:insetTop="0dp"
-                    android:insetBottom="0dp"
                     android:layout_height="wrap_content"
-                    android:minHeight="56dp"
                     android:layout_marginEnd="8dp"
                     android:layout_weight="1"
                     android:backgroundTint="@color/vital_green"
                     android:ellipsize="end"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
                     android:maxLines="1"
+                    android:minHeight="56dp"
                     android:paddingHorizontal="8dp"
                     android:text="✓  Idoso"
                     android:textAllCaps="false"
@@ -103,14 +149,14 @@
                     android:id="@+id/btnPerfilCuidador"
                     style="@style/Widget.MaterialComponents.Button.OutlinedButton"
                     android:layout_width="0dp"
-                    android:insetTop="0dp"
-                    android:insetBottom="0dp"
                     android:layout_height="wrap_content"
-                    android:minHeight="56dp"
                     android:layout_marginStart="8dp"
                     android:layout_weight="1"
                     android:ellipsize="end"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
                     android:maxLines="1"
+                    android:minHeight="56dp"
                     android:paddingHorizontal="8dp"
                     android:text="Cuidador"
                     android:textAllCaps="false"
@@ -122,11 +168,31 @@
                     app:strokeWidth="2dp" />
             </LinearLayout>
 
+            <!-- Cartão dinâmico de contexto (Idoso vs. Cuidador) -->
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/cardDescricaoPerfil"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                app:cardBackgroundColor="#F5F7FA"
+                app:cardCornerRadius="12dp"
+                app:cardElevation="0dp">
+
+                <TextView
+                    android:id="@+id/tvDescricaoPerfil"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:padding="12dp"
+                    android:text="Alertas grandes de medicação, confirmação em 1 toque e botão SOS sempre à mão."
+                    android:textColor="@color/vital_navy"
+                    android:textSize="16sp" />
+            </com.google.android.material.card.MaterialCardView>
+
             <!-- Campo: Nome -->
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="24dp"
+                android:layout_marginTop="20dp"
                 android:text="O seu nome"
                 android:textColor="@color/vital_navy"
                 android:textSize="18sp"
@@ -146,43 +212,84 @@
                 android:textColorHint="@color/vital_gray"
                 android:textSize="20sp" />
 
-            <!-- Campo Opcional: Código de Família (para ligar à Comunidade) -->
+            <!-- Campo Opcional: Código de Família + Botão Gerar -->
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="20dp"
+                android:layout_marginTop="18dp"
                 android:text="Código da família (opcional)"
                 android:textColor="@color/vital_navy"
                 android:textSize="18sp"
                 android:textStyle="bold" />
 
-            <EditText
-                android:id="@+id/etCodigoFamilia"
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:background="@drawable/bg_input_outline"
-                android:hint="Ex.: VITAL-2026"
-                android:inputType="textCapCharacters"
-                android:minHeight="60dp"
-                android:paddingHorizontal="16dp"
-                android:textColor="@color/vital_navy"
-                android:textColorHint="@color/vital_gray"
-                android:textSize="20sp" />
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <EditText
+                    android:id="@+id/etCodigoFamilia"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="8dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_input_outline"
+                    android:hint="Ex.: K7M9P2"
+                    android:inputType="textCapCharacters"
+                    android:minHeight="60dp"
+                    android:paddingHorizontal="16dp"
+                    android:textColor="@color/vital_navy"
+                    android:textColorHint="@color/vital_gray"
+                    android:textSize="20sp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnGerarCodigo"
+                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:minHeight="60dp"
+                    android:paddingHorizontal="14dp"
+                    android:text="Gerar"
+                    android:textAllCaps="false"
+                    android:textColor="@color/vital_green"
+                    android:textSize="17sp"
+                    android:textStyle="bold"
+                    app:cornerRadius="12dp"
+                    app:strokeColor="@color/vital_green"
+                    app:strokeWidth="2dp" />
+            </LinearLayout>
 
         </LinearLayout>
     </ScrollView>
+
+    <!-- Selo de Privacidade RGPD -->
+    <TextView
+        android:id="@+id/tvSeloPrivacidade"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="10dp"
+        android:gravity="center"
+        android:text="🔒 Os seus dados de saúde ficam guardados apenas neste telemóvel."
+        android:textColor="@color/vital_gray"
+        android:textSize="14sp"
+        app:layout_constraintBottom_toTopOf="@+id/btnEntrarApp"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent" />
 
     <!-- Botão Principal: ENTRAR -->
     <com.google.android.material.button.MaterialButton
         android:id="@+id/btnEntrarApp"
         android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:backgroundTint="@color/vital_green"
         android:insetTop="0dp"
         android:insetBottom="0dp"
-        android:layout_height="wrap_content"
         android:minHeight="64dp"
         android:paddingVertical="12dp"
-        android:backgroundTint="@color/vital_green"
         android:text="ENTRAR"
         android:textColor="@color/white"
         android:textSize="22sp"

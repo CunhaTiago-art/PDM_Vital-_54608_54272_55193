@@ -64,9 +64,12 @@ public final class GeradorDeTomas {
                 for (Horario horario : prescricao.horarios) {
                     long dataPrevista = DataUtil.combinar(dia, horario.getMinutosDoDia());
                     // Uma toma adiada mudou de hora mas continua a ser a toma deste
-                    // horário: sem a janela, era criada outra vez à hora original.
+                    // horário; e após editar um medicamento, uma toma já confirmada
+                    // hoje à mesma hora tem o horarioId antigo mas o mesmo medicamentoId.
                     if (tomaDao.contarNaJanela(horario.getId(), dataPrevista,
-                            dataPrevista + JANELA_TOMA_ADIADA_MS) > 0) {
+                            dataPrevista + JANELA_TOMA_ADIADA_MS) > 0
+                            || tomaDao.contarPorMedicamentoNaHora(
+                                    prescricao.medicamento.getId(), dataPrevista) > 0) {
                         continue;
                     }
                     RegistoToma toma = new RegistoToma();

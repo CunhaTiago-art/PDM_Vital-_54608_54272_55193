@@ -51,4 +51,8 @@ public class ConsultasViewModel extends AndroidViewModel {
     public void guardar(Consulta consulta) {
         repositorio.guardarConsulta(consulta);
     }
+
+    public void apagar(Consulta consulta) {
+        repositorio.apagarConsulta(consulta);
+    }
 }

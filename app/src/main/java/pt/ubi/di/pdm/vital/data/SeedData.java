@@ -4,7 +4,6 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
-import pt.ubi.di.pdm.vital.data.dao.ChatDao;
 import pt.ubi.di.pdm.vital.data.dao.ComunidadeDao;
 import pt.ubi.di.pdm.vital.data.dao.ConsultaDao;
 import pt.ubi.di.pdm.vital.data.dao.MedicamentoDao;
@@ -19,13 +18,11 @@ import pt.ubi.di.pdm.vital.data.model.EstadoToma;
 import pt.ubi.di.pdm.vital.data.model.Horario;
 import pt.ubi.di.pdm.vital.data.model.Medicamento;
 import pt.ubi.di.pdm.vital.data.model.Membro;
-import pt.ubi.di.pdm.vital.data.model.MensagemChat;
 import pt.ubi.di.pdm.vital.data.model.MetricaSaude;
 import pt.ubi.di.pdm.vital.data.model.Nota;
 import pt.ubi.di.pdm.vital.data.model.PapelMembro;
 import pt.ubi.di.pdm.vital.data.model.RegistoToma;
 import pt.ubi.di.pdm.vital.data.model.Resposta;
-import pt.ubi.di.pdm.vital.data.model.TipoMensagem;
 import pt.ubi.di.pdm.vital.data.model.TipoMetrica;
 import pt.ubi.di.pdm.vital.util.DataUtil;
 import pt.ubi.di.pdm.vital.util.DiasSemana;
@@ -49,7 +46,6 @@ public final class SeedData {
         MedicamentoDao medicamentoDao = bd.medicamentoDao();
         RegistoTomaDao tomaDao = bd.registoTomaDao();
         ConsultaDao consultaDao = bd.consultaDao();
-        ChatDao chatDao = bd.chatDao();
         ComunidadeDao comunidadeDao = bd.comunidadeDao();
         MetricaSaudeDao metricaDao = bd.metricaSaudeDao();
 
@@ -109,13 +105,6 @@ public final class SeedData {
         medicinaGeral.setEstado(EstadoConsulta.REALIZADA);
         medicinaGeral.setNotas("Receita renovada. Manter a medicação atual.");
         consultaDao.inserir(medicinaGeral);
-
-        // ---------- Chat da família ----------
-        long hoje = DataUtil.inicioDeHoje();
-        chatDao.inserir(criarMensagem(idFilha, "Já tomou o Ramipril?", hoje + hora(9, 12), true));
-        chatDao.inserir(criarMensagem(idIdoso, "Sim, já tomei.", hoje + hora(9, 14), true));
-        chatDao.inserir(criarMensagem(idEnfermeiro, "Consulta marcada para dia 27, às 10:30.", hoje + hora(9, 30), false));
-        chatDao.inserir(criarMensagem(idNeto, "Eu levo a avó. Até lá!", hoje + hora(9, 31), false));
 
         // ---------- Dúvidas e respostas ----------
         long idDuvidaAlarme = comunidadeDao.inserirDuvida(criarDuvida(idFilha,
@@ -241,17 +230,6 @@ public final class SeedData {
         horario.setMedicamentoId(medicamentoId);
         horario.setMinutosDoDia(minutosDoDia);
         return dao.inserirHorario(horario);
-    }
-
-    private static MensagemChat criarMensagem(long autorId, String texto, long dataHora, boolean lida) {
-        MensagemChat mensagem = new MensagemChat();
-        mensagem.setAutorId(autorId);
-        mensagem.setTexto(texto);
-        mensagem.setDataHora(dataHora);
-        mensagem.setTipo(TipoMensagem.TEXTO);
-        mensagem.setLida(lida);
-        mensagem.setSincronizado(true); // dados de demonstração não sobem para a nuvem
-        return mensagem;
     }
 
     private static Duvida criarDuvida(long autorId, String titulo, String descricao,

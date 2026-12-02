@@ -79,15 +79,34 @@
                     android:orientation="horizontal"
                     android:padding="16dp">
 
-                    <TextView
-                        android:id="@+id/tvFotoContactoPrincipal"
+                    <com.google.android.material.card.MaterialCardView
+                        android:id="@+id/cardFotoContactoPrincipal"
                         android:layout_width="68dp"
                         android:layout_height="68dp"
-                        android:background="@drawable/bg_foto_circulo"
-                        android:gravity="center"
-                        android:text="foto"
-                        android:textColor="@color/vital_gray"
-                        android:textSize="15sp" />
+                        android:clickable="true"
+                        android:focusable="true"
+                        app:cardBackgroundColor="@color/white"
+                        app:cardCornerRadius="34dp"
+                        app:cardElevation="0dp">
+
+                        <TextView
+                            android:id="@+id/tvFotoContactoPrincipal"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:background="@drawable/bg_foto_circulo"
+                            android:gravity="center"
+                            android:text="foto"
+                            android:textColor="@color/vital_gray"
+                            android:textSize="15sp" />
+
+                        <ImageView
+                            android:id="@+id/ivFotoContactoPrincipal"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:contentDescription="Foto do contacto principal"
+                            android:scaleType="centerCrop"
+                            android:visibility="gone" />
+                    </com.google.android.material.card.MaterialCardView>
 
                     <LinearLayout
                         android:layout_width="0dp"
@@ -166,6 +185,36 @@
                     android:gravity="center_vertical"
                     android:orientation="horizontal"
                     android:padding="16dp">
+
+                    <com.google.android.material.card.MaterialCardView
+                        android:id="@+id/cardFotoSegundoContacto"
+                        android:layout_width="56dp"
+                        android:layout_height="56dp"
+                        android:layout_marginEnd="12dp"
+                        android:clickable="true"
+                        android:focusable="true"
+                        app:cardBackgroundColor="@color/white"
+                        app:cardCornerRadius="28dp"
+                        app:cardElevation="0dp">
+
+                        <TextView
+                            android:id="@+id/tvFotoSegundoContacto"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:background="@drawable/bg_foto_circulo"
+                            android:gravity="center"
+                            android:text="foto"
+                            android:textColor="@color/vital_gray"
+                            android:textSize="13sp" />
+
+                        <ImageView
+                            android:id="@+id/ivFotoSegundoContacto"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:contentDescription="Foto do segundo contacto"
+                            android:scaleType="centerCrop"
+                            android:visibility="gone" />
+                    </com.google.android.material.card.MaterialCardView>
 
                     <LinearLayout
                         android:layout_width="0dp"

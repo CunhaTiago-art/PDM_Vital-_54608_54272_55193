@@ -68,8 +68,10 @@ public class SincronizacaoFirebase {
     private final FirebaseFirestore nuvem;
     private final FirebaseAuth autenticacao;
     private final List<ListenerRegistration> escutas = new ArrayList<>();
+    private final Map<String, List<DocumentSnapshot>> respostasEmEspera = new HashMap<>();
 
-    private boolean ativa;
+    private volatile boolean ativa;
+    private int geracao;
 
     public SincronizacaoFirebase(Context context) {
         bd = AppDatabase.getInstance(context);
@@ -90,23 +92,24 @@ public class SincronizacaoFirebase {
      * Entra na conversa da família. Sem código de família não há nada a sincronizar,
      * e a app continua a funcionar só com a base de dados local.
      */
-    public void iniciar() {
+    public synchronized void iniciar() {
         if (ativa) {
             return;
         }
-        if (!sessao.temFamilia()) {
+        if (codigoSeguro() == null) {
             Log.d(TAG, "Sem código de família: a app fica só em modo local.");
             return;
         }
 
+        final int geracaoAtual = ++geracao;
         FirebaseUser utilizador = autenticacao.getCurrentUser();
         if (utilizador != null) {
-            arrancar(utilizador.getUid());
+            arrancar(utilizador.getUid(), geracaoAtual);
         } else {
             autenticacao.signInAnonymously()
                     .addOnSuccessListener(resultado -> {
                         if (resultado.getUser() != null) {
-                            arrancar(resultado.getUser().getUid());
+                            arrancar(resultado.getUser().getUid(), geracaoAtual);
                         }
                     })
                     .addOnFailureListener(e ->
@@ -115,11 +118,15 @@ public class SincronizacaoFirebase {
     }
 
     /** Larga as escutas. Chamar quando a app vai para segundo plano, se for preciso. */
-    public void parar() {
+    public synchronized void parar() {
+        geracao++;
         for (ListenerRegistration escuta : escutas) {
             escuta.remove();
         }
         escutas.clear();
+        synchronized (respostasEmEspera) {
+            respostasEmEspera.clear();
+        }
         ativa = false;
     }
 
@@ -130,7 +137,10 @@ public class SincronizacaoFirebase {
         iniciar();
     }
 
-    private void arrancar(String uid) {
+    private synchronized void arrancar(String uid, int geracaoEsperada) {
+        if (geracaoEsperada != geracao || ativa || codigoSeguro() == null) {
+            return;
+        }
         ativa = true;
         sessao.setUidRemoto(uid);
 
@@ -157,9 +167,19 @@ public class SincronizacaoFirebase {
         enviarPendentes();
     }
 
+    /** Remove barras e espaços para nunca lançar IllegalArgumentException no Firestore. */
+    private String codigoSeguro() {
+        String codigo = sessao.getCodigoFamilia();
+        if (codigo == null) {
+            return null;
+        }
+        String limpo = codigo.replace("/", "").trim();
+        return limpo.isEmpty() ? null : limpo;
+    }
+
     private CollectionReference colecao(String nome) {
         return nuvem.collection(COL_FAMILIAS)
-                .document(sessao.getCodigoFamilia())
+                .document(codigoSeguro())
                 .collection(nome);
     }
 
@@ -260,6 +280,16 @@ public class SincronizacaoFirebase {
                 duvida.setIdRemoto(doc.getId());
                 duvida.setSincronizado(true);
                 comunidadeDao.inserirDuvida(duvida);
+
+                List<DocumentSnapshot> pendentes;
+                synchronized (respostasEmEspera) {
+                    pendentes = respostasEmEspera.remove(doc.getId());
+                }
+                if (pendentes != null) {
+                    for (DocumentSnapshot resp : pendentes) {
+                        guardarResposta(resp);
+                    }
+                }
             } catch (Exception e) {
                 Log.e(TAG, "Falha ao guardar a dúvida recebida", e);
             }
@@ -297,6 +327,11 @@ public class SincronizacaoFirebase {
                 // Nesse caso deixamos passar: volta a ser entregue no próximo arranque.
                 Duvida duvida = comunidadeDao.obterDuvidaPorIdRemoto(duvidaRemota);
                 if (duvida == null) {
+                    synchronized (respostasEmEspera) {
+                        respostasEmEspera
+                                .computeIfAbsent(duvidaRemota, k -> new ArrayList<>())
+                                .add(doc);
+                    }
                     return;
                 }
                 long autorId = repositorio.garantirMembro(uidAutor,
@@ -326,6 +361,9 @@ public class SincronizacaoFirebase {
             return;
         }
         AppDatabase.EXECUTOR.execute(() -> {
+            if (!ativa || codigoSeguro() == null) {
+                return;
+            }
             try {
                 for (MensagemChat mensagem : chatDao.listarPorSincronizar()) {
                     enviarMensagem(mensagem);

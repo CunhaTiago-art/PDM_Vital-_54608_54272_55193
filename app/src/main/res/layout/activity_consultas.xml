@@ -141,6 +141,25 @@
                             android:textSize="16sp"
                             android:textStyle="bold" />
                     </LinearLayout>
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnApagarProximaConsulta"
+                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="14dp"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:minHeight="48dp"
+                        android:paddingVertical="8dp"
+                        android:text="Apagar consulta"
+                        android:textAllCaps="false"
+                        android:textColor="@color/vital_red"
+                        android:textSize="16sp"
+                        android:textStyle="bold"
+                        app:cornerRadius="12dp"
+                        app:strokeColor="@color/vital_red"
+                        app:strokeWidth="1.5dp" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 

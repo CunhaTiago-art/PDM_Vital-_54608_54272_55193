@@ -1,19 +1,25 @@
 package pt.ubi.di.pdm.vital;
 
-import android.app.TimePickerDialog;
+import android.net.Uri;
 import android.os.Bundle;
+import android.view.View;
 import android.view.ViewGroup;
 import android.widget.EditText;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 import android.widget.ToggleButton;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.lifecycle.ViewModelProvider;
 
 import com.google.android.material.button.MaterialButton;
 
+import java.io.File;
 import java.time.DayOfWeek;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -26,6 +32,8 @@ import pt.ubi.di.pdm.vital.ui.caixa.CaixaViewModel;
 import pt.ubi.di.pdm.vital.util.DataUtil;
 import pt.ubi.di.pdm.vital.util.DiasSemana;
 import pt.ubi.di.pdm.vital.util.EnquadramentoEcra;
+import pt.ubi.di.pdm.vital.util.FotosUtil;
+import pt.ubi.di.pdm.vital.util.SeletorHoraDialog;
 
 /**
  * Formulário de medicamento, usado para criar e para editar.
@@ -39,10 +47,12 @@ public class AdicionarRemedioActivity extends AppCompatActivity {
     /** Chave do Intent com o id do medicamento a editar; ausente significa novo. */
     public static final String EXTRA_MEDICAMENTO_ID = "medicamentoId";
 
+    private static final double PASSO_DOSE = 0.25;
+
     private CaixaViewModel modelo;
 
     private long medicamentoId;
-    private int quantidade = 1;
+    private double quantidade = 1.0;
     private final List<Integer> minutos = new ArrayList<>();
 
     private LinearLayout chips;
@@ -50,6 +60,38 @@ public class AdicionarRemedioActivity extends AppCompatActivity {
     private EditText etNome;
     private ToggleButton[] dias;
     private boolean jaCarregado;
+    private Medicamento medicamentoExistente;
+
+    private ImageView ivFotoMed;
+    private View tvFotoPlaceholder;
+    private MaterialButton btnEscolherFoto;
+    private String fotoUriAtual;
+    private File ficheiroFotoCamara;
+
+    private final ActivityResultLauncher<Uri> lancarCamara =
+            registerForActivityResult(new ActivityResultContracts.TakePicture(), sucesso -> {
+                if (Boolean.TRUE.equals(sucesso) && ficheiroFotoCamara != null
+                        && FotosUtil.comprimirFicheiro(ficheiroFotoCamara)) {
+                    fotoUriAtual = ficheiroFotoCamara.getAbsolutePath();
+                    atualizarPreviewFoto();
+                } else if (ficheiroFotoCamara != null && ficheiroFotoCamara.exists()) {
+                    FotosUtil.apagarFoto(ficheiroFotoCamara.getAbsolutePath());
+                }
+            });
+
+    private final ActivityResultLauncher<String> lancarGaleria =
+            registerForActivityResult(new ActivityResultContracts.GetContent(), uri -> {
+                if (uri == null) {
+                    return;
+                }
+                String caminho = FotosUtil.copiarDaGaleria(this, uri, "med");
+                if (caminho != null) {
+                    fotoUriAtual = caminho;
+                    atualizarPreviewFoto();
+                } else {
+                    Toast.makeText(this, "Não foi possível carregar a foto.", Toast.LENGTH_SHORT).show();
+                }
+            });
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -63,6 +105,14 @@ public class AdicionarRemedioActivity extends AppCompatActivity {
         etNome = findViewById(R.id.etNomeMed);
         tvQuantidade = findViewById(R.id.tvQuantidadeDose);
         chips = findViewById(R.id.layoutHorariosChips);
+        ivFotoMed = findViewById(R.id.ivFotoMedForm);
+        tvFotoPlaceholder = findViewById(R.id.tvFotoMedFormPlaceholder);
+        btnEscolherFoto = findViewById(R.id.btnEscolherFotoMed);
+
+        View.OnClickListener abrirOpcoesFoto = v -> mostrarDialogoFoto();
+        findViewById(R.id.cardFotoMedForm).setOnClickListener(abrirOpcoesFoto);
+        btnEscolherFoto.setOnClickListener(abrirOpcoesFoto);
+        atualizarPreviewFoto();
 
         dias = new ToggleButton[]{
                 findViewById(R.id.tbSeg), findViewById(R.id.tbTer),
@@ -75,14 +125,14 @@ public class AdicionarRemedioActivity extends AppCompatActivity {
         mostrarQuantidade();
 
         findViewById(R.id.btnMenosDose).setOnClickListener(v -> {
-            if (quantidade > 1) {
-                quantidade--;
+            if (quantidade > PASSO_DOSE) {
+                quantidade = Math.round((quantidade - PASSO_DOSE) * 100.0) / 100.0;
                 mostrarQuantidade();
             }
         });
 
         findViewById(R.id.btnMaisDose).setOnClickListener(v -> {
-            quantidade++;
+            quantidade = Math.round((quantidade + PASSO_DOSE) * 100.0) / 100.0;
             mostrarQuantidade();
         });
 
@@ -90,7 +140,10 @@ public class AdicionarRemedioActivity extends AppCompatActivity {
         findViewById(R.id.btnVoltarNovo).setOnClickListener(v -> finish());
         findViewById(R.id.btnGuardarMed).setOnClickListener(v -> guardar());
 
+        View btnSuspender = findViewById(R.id.btnSuspenderMed);
         if (medicamentoId != 0) {
+            btnSuspender.setVisibility(View.VISIBLE);
+            btnSuspender.setOnClickListener(v -> confirmarSuspensao());
             carregarExistente();
         } else {
             // Um medicamento novo começa com uma hora sugerida, para o ecrã
@@ -107,14 +160,18 @@ public class AdicionarRemedioActivity extends AppCompatActivity {
                 return;
             }
             jaCarregado = true;
+            medicamentoExistente = item.medicamento;
 
             Medicamento med = item.medicamento;
             String dosagem = med.getDosagem();
             etNome.setText(dosagem == null || dosagem.trim().isEmpty()
                     ? med.getNome() : med.getNome() + " " + dosagem);
 
-            quantidade = Math.max(1, med.getQuantidadePorToma());
+            quantidade = Math.max(PASSO_DOSE, med.getQuantidadePorToma());
             mostrarQuantidade();
+
+            fotoUriAtual = med.getFotoUri();
+            atualizarPreviewFoto();
 
             minutos.clear();
             if (item.horarios != null) {
@@ -131,19 +188,47 @@ public class AdicionarRemedioActivity extends AppCompatActivity {
     }
 
     private void mostrarQuantidade() {
-        tvQuantidade.setText(quantidade + (quantidade == 1 ? " comprimido" : " comprimidos"));
+        tvQuantidade.setText(formatarQuantidade(quantidade));
+    }
+
+    public static String formatarQuantidade(double valor) {
+        int inteiros = (int) Math.floor(valor + 1e-6);
+        int quartos = (int) Math.round((valor - inteiros) * 4);
+
+        if (quartos == 4) {
+            inteiros++;
+            quartos = 0;
+        }
+
+        if (inteiros == 0) {
+            switch (quartos) {
+                case 1: return "Um quarto de comprimido";
+                case 2: return "Meio comprimido";
+                case 3: return "Três quartos de comprimido";
+                default: return "Meio comprimido";
+            }
+        }
+
+        String base = inteiros + (inteiros == 1 ? " comprimido" : " comprimidos");
+        switch (quartos) {
+            case 1: return base + " e ¼";
+            case 2: return base + " e meio";
+            case 3: return base + " e ¾";
+            default: return base;
+        }
     }
 
     private void escolherHora() {
-        new TimePickerDialog(this, (picker, hora, minuto) -> {
-            int valor = hora * 60 + minuto;
-            if (minutos.contains(valor)) {
-                Toast.makeText(this, "Essa hora já está na lista.", Toast.LENGTH_SHORT).show();
-                return;
-            }
-            minutos.add(valor);
-            desenharChips();
-        }, 8, 0, true).show();
+        SeletorHoraDialog.mostrar(
+                this, "Escolher hora da toma", 8, 0, "Adicionar", (hora, minuto) -> {
+                    int valor = hora * 60 + minuto;
+                    if (minutos.contains(valor)) {
+                        Toast.makeText(this, "Essa hora já está na lista.", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    minutos.add(valor);
+                    desenharChips();
+                });
     }
 
     /** Recria os chips a partir da lista, sempre ordenados por hora. */
@@ -202,16 +287,64 @@ public class AdicionarRemedioActivity extends AppCompatActivity {
             return;
         }
 
-        Medicamento med = new Medicamento();
+        Medicamento med = medicamentoExistente != null ? medicamentoExistente : new Medicamento();
         med.setId(medicamentoId);
         separarNomeEDosagem(med, nome);
         med.setQuantidadePorToma(quantidade);
+        med.setFotoUri(fotoUriAtual);
         med.setDiasSemana(mascara);
         med.setAtivo(true);
 
         modelo.guardar(med, new ArrayList<>(minutos));
         Toast.makeText(this, "Medicamento guardado.", Toast.LENGTH_SHORT).show();
         finish();
+    }
+
+    private void mostrarDialogoFoto() {
+        List<String> opcoes = new ArrayList<>();
+        opcoes.add("Tirar foto");
+        opcoes.add("Escolher da galeria");
+        if (fotoUriAtual != null && !fotoUriAtual.trim().isEmpty()) {
+            opcoes.add("Remover foto");
+        }
+
+        new AlertDialog.Builder(this)
+                .setTitle("Foto do medicamento")
+                .setItems(opcoes.toArray(new String[0]), (d, qual) -> {
+                    if (qual == 0) {
+                        ficheiroFotoCamara = FotosUtil.criarFicheiroFoto(this, "med");
+                        Uri uri = FotosUtil.uriParaFicheiro(this, ficheiroFotoCamara);
+                        lancarCamara.launch(uri);
+                    } else if (qual == 1) {
+                        lancarGaleria.launch("image/*");
+                    } else if (qual == 2) {
+                        fotoUriAtual = null;
+                        atualizarPreviewFoto();
+                    }
+                })
+                .setNegativeButton("Cancelar", null)
+                .show();
+    }
+
+    private void atualizarPreviewFoto() {
+        FotosUtil.mostrarFotoOuPlaceholder(ivFotoMed, tvFotoPlaceholder, fotoUriAtual);
+        boolean temFoto = ivFotoMed != null && ivFotoMed.getVisibility() == View.VISIBLE;
+        if (btnEscolherFoto != null) {
+            btnEscolherFoto.setText(temFoto ? "Alterar foto" : "Adicionar foto");
+        }
+    }
+
+    private void confirmarSuspensao() {
+        new AlertDialog.Builder(this)
+                .setTitle("Suspender medicamento")
+                .setMessage("Deixar de receber alarmes para este medicamento? O historial já registado será mantido.")
+                .setNegativeButton("Cancelar", null)
+                .setPositiveButton("Suspender", (d, w) -> {
+                    modelo.suspender(medicamentoId);
+                    Toast.makeText(this, "Medicamento suspenso.", Toast.LENGTH_SHORT).show();
+                    finish();
+                })
+                .show();
     }
 
     /**

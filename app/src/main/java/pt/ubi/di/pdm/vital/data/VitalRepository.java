@@ -274,6 +274,9 @@ public class VitalRepository {
                 } else {
                     medicamentoDao.atualizar(medicamento);
                     medicamentoDao.apagarHorariosDe(id);
+                    // Remove tomas pendentes/adiadas de hoje em diante antes de regenerar;
+                    // tomas já TOMADA ou FALHADA ficam preservadas no historial.
+                    tomaDao.apagarPendentesFuturasDe(id, DataUtil.inicioDeHoje());
                 }
                 for (Integer minutos : minutosDosHorarios) {
                     Horario horario = new Horario();
@@ -289,7 +292,10 @@ public class VitalRepository {
 
     public void desativarMedicamento(long id) {
         executar("suspender o medicamento", () -> {
-            medicamentoDao.desativar(id);
+            bd.runInTransaction(() -> {
+                medicamentoDao.desativar(id);
+                tomaDao.apagarPendentesFuturasDe(id, System.currentTimeMillis());
+            });
             notificarAgendador(0);
         });
     }
@@ -307,7 +313,7 @@ public class VitalRepository {
 
     /** filtro: "TUDO", "TOMA", "CONSULTA" ou "NOTA". */
     public LiveData<List<EventoHistorial>> observarHistorial(String filtro) {
-        return tomaDao.observarHistorial(filtro);
+        return tomaDao.observarHistorial(filtro, System.currentTimeMillis());
     }
 
     public LiveData<List<ResumoDia>> observarSemana() {

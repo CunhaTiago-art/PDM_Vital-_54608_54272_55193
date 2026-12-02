@@ -60,23 +60,30 @@ public final class AgendadorAlarmes {
      * Faz leituras à base de dados: chamar fora da thread principal.
      */
     public static void reagendarAgora(Context contexto) {
+        reagendarAgora(contexto, System.currentTimeMillis());
+    }
+
+    /**
+     * Agenda os dois alarmes para depois de `depoisDe` — usado pelos receivers
+     * com o mesmo timestamp `fim` da listagem para não perder eventos por milissegundos.
+     */
+    public static void reagendarAgora(Context contexto, long depoisDe) {
         Context app = contexto.getApplicationContext();
         AlarmManager alarmes = app.getSystemService(AlarmManager.class);
         if (alarmes == null) {
             return;
         }
         AppDatabase bd = AppDatabase.getInstance(app);
-        long agora = System.currentTimeMillis();
 
         // ---------- Medicação ----------
-        RegistoToma proxima = bd.registoTomaDao().obterProximaParaAlarme(agora);
+        RegistoToma proxima = bd.registoTomaDao().obterProximaParaAlarme(depoisDe);
         long quandoToma = proxima == null ? 0 : proxima.getDataPrevista();
         agendar(alarmes, intencao(app, AlarmeReceiver.class, ACAO_ALARME, PEDIDO_ALARME, quandoToma),
                 quandoToma);
 
         // ---------- Consultas ----------
         long quandoConsulta = LembretesConsulta.proximoMomento(
-                bd.consultaDao().listarFuturas(agora), agora);
+                bd.consultaDao().listarFuturas(depoisDe), depoisDe);
         agendar(alarmes, intencao(app, LembreteConsultaReceiver.class, ACAO_LEMBRETE_CONSULTA,
                 PEDIDO_CONSULTA, quandoConsulta), quandoConsulta);
 

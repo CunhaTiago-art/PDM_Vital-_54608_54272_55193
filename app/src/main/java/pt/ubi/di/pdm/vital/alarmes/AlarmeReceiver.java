@@ -40,13 +40,14 @@ public class AlarmeReceiver extends BroadcastReceiver {
                 AppDatabase bd = AppDatabase.getInstance(app);
                 GeradorDeTomas.gerar(bd);
 
-                long inicio = Math.min(momento, agora) - FOLGA_MS;
-                List<TomaDeHoje> tomas = bd.registoTomaDao().listarPorAvisar(inicio, agora);
+                long fim = Math.max(System.currentTimeMillis(), momento);
+                long inicio = momento - FOLGA_MS;
+                List<TomaDeHoje> tomas = bd.registoTomaDao().listarPorAvisar(inicio, fim);
                 for (TomaDeHoje toma : tomas) {
                     NotificacoesToma.mostrar(app, toma);
                 }
 
-                AgendadorAlarmes.reagendarAgora(app);
+                AgendadorAlarmes.reagendarAgora(app, fim);
             } catch (Exception e) {
                 Log.e(TAG, "Falha ao tratar o alarme", e);
             } finally {

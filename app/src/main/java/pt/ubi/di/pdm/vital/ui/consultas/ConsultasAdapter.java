@@ -21,7 +21,20 @@ import pt.ubi.di.pdm.vital.util.DataUtil;
 /** Lista de consultas: as que estão para vir e as que já se realizaram. */
 public class ConsultasAdapter extends RecyclerView.Adapter<ConsultasAdapter.CartaoViewHolder> {
 
+    public interface AoApagar {
+        void aoApagar(Consulta consulta);
+    }
+
     private final List<ConsultaComAcompanhante> consultas = new ArrayList<>();
+    private final AoApagar aoApagar;
+
+    public ConsultasAdapter() {
+        this(null);
+    }
+
+    public ConsultasAdapter(AoApagar aoApagar) {
+        this.aoApagar = aoApagar;
+    }
 
     public void submeter(List<ConsultaComAcompanhante> novas) {
         consultas.clear();
@@ -44,17 +57,32 @@ public class ConsultasAdapter extends RecyclerView.Adapter<ConsultasAdapter.Cart
         ConsultaComAcompanhante item = consultas.get(posicao);
         Consulta consulta = item.consulta;
 
+        boolean cancelada = consulta.getEstado() == EstadoConsulta.CANCELADA;
         boolean passada = consulta.getEstado() != EstadoConsulta.AGENDADA
                 || consulta.getDataHora() < System.currentTimeMillis();
 
-        holder.estado.setText(passada ? "PASSADA" : "AGENDADA");
-        holder.estado.setTextColor(ContextCompat.getColor(holder.itemView.getContext(),
-                passada ? R.color.vital_gray : R.color.vital_green));
+        holder.estado.setVisibility(View.VISIBLE);
+        if (cancelada) {
+            holder.estado.setText("CANCELADA");
+            holder.estado.setTextColor(ContextCompat.getColor(holder.itemView.getContext(),
+                    R.color.vital_red));
+        } else {
+            holder.estado.setText(passada ? "PASSADA" : "AGENDADA");
+            holder.estado.setTextColor(ContextCompat.getColor(holder.itemView.getContext(),
+                    passada ? R.color.vital_gray : R.color.vital_green));
+        }
 
         holder.dataHora.setText(DataUtil.formatarDiaSemana(consulta.getDataHora())
                 + " · " + DataUtil.formatarHora(consulta.getDataHora()));
         holder.tipo.setText(consulta.getEspecialidade());
         holder.detalhe.setText(descrever(item));
+
+        if (holder.btnApagar != null) {
+            holder.btnApagar.setVisibility(aoApagar != null ? View.VISIBLE : View.GONE);
+            holder.btnApagar.setOnClickListener(aoApagar != null
+                    ? v -> aoApagar.aoApagar(consulta)
+                    : null);
+        }
     }
 
     /** "Centro de Saúde · Acompanha: Ana" — só com o que estiver preenchido. */
@@ -84,6 +112,7 @@ public class ConsultasAdapter extends RecyclerView.Adapter<ConsultasAdapter.Cart
         final TextView dataHora;
         final TextView tipo;
         final TextView detalhe;
+        final View btnApagar;
 
         CartaoViewHolder(@NonNull View vista) {
             super(vista);
@@ -91,6 +120,7 @@ public class ConsultasAdapter extends RecyclerView.Adapter<ConsultasAdapter.Cart
             dataHora = vista.findViewById(R.id.tvConsultaDataHora);
             tipo = vista.findViewById(R.id.tvConsultaTipo);
             detalhe = vista.findViewById(R.id.tvConsultaDetalhe);
+            btnApagar = vista.findViewById(R.id.btnApagarConsultaItem);
         }
     }
 }

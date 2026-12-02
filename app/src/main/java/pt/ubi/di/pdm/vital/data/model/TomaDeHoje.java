@@ -2,6 +2,8 @@ package pt.ubi.di.pdm.vital.data.model;
 
 import androidx.room.Embedded;
 
+import pt.ubi.di.pdm.vital.AdicionarRemedioActivity;
+
 /**
  * Uma toma agendada já com os dados do medicamento associado.
  * Evita que a interface tenha de fazer uma segunda consulta por cada linha.
@@ -14,7 +16,7 @@ public class TomaDeHoje {
 
     public String nome;
     public String dosagem;
-    public int quantidadePorToma;
+    public double quantidadePorToma;
     public String instrucoes;
     public String fotoUri;
 
@@ -25,7 +27,7 @@ public class TomaDeHoje {
 
     /** Texto pronto a mostrar: "1 comprimido · com o almoço". */
     public String getDescricao() {
-        String base = quantidadePorToma + (quantidadePorToma == 1 ? " comprimido" : " comprimidos");
+        String base = AdicionarRemedioActivity.formatarQuantidade(quantidadePorToma);
         return instrucoes == null || instrucoes.trim().isEmpty() ? base : base + " · " + instrucoes;
     }
 }

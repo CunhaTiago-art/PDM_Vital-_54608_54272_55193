@@ -1,7 +1,6 @@
 package pt.ubi.di.pdm.vital;
 
 import android.app.DatePickerDialog;
-import android.app.TimePickerDialog;
 import android.content.res.ColorStateList;
 import android.os.Bundle;
 import android.widget.EditText;
@@ -24,6 +23,7 @@ import pt.ubi.di.pdm.vital.data.model.PapelMembro;
 import pt.ubi.di.pdm.vital.ui.consultas.ConsultasViewModel;
 import pt.ubi.di.pdm.vital.util.DataUtil;
 import pt.ubi.di.pdm.vital.util.EnquadramentoEcra;
+import pt.ubi.di.pdm.vital.util.SeletorHoraDialog;
 
 /** Formulário "Marcar consulta". Grava na base de dados e volta atrás. */
 public class MarcarConsultaActivity extends AppCompatActivity {
@@ -84,12 +84,17 @@ public class MarcarConsultaActivity extends AppCompatActivity {
                 dataEscolhida.getMonthValue() - 1,
                 dataEscolhida.getDayOfMonth()).show());
 
-        etHora.setOnClickListener(v -> new TimePickerDialog(this,
-                (picker, hora, minuto) -> {
-                    horaEscolhida = LocalTime.of(hora, minuto);
-                    mostrarHora(etHora);
-                },
-                horaEscolhida.getHour(), horaEscolhida.getMinute(), true).show());
+        etHora.setOnClickListener(v ->
+                SeletorHoraDialog.mostrar(
+                        this,
+                        "Escolher hora da consulta",
+                        horaEscolhida.getHour(),
+                        horaEscolhida.getMinute(),
+                        "Confirmar",
+                        (hora, minuto) -> {
+                            horaEscolhida = LocalTime.of(hora, minuto);
+                            mostrarHora(etHora);
+                        }));
 
         // ---------- Quem acompanha ----------
         // Os botões do wireframe são papéis, não pessoas. Aqui procura-se na
@@ -142,21 +147,22 @@ public class MarcarConsultaActivity extends AppCompatActivity {
 
     private void escolherAcompanhante(java.util.List<Membro> rede, PapelMembro papel,
                                       MaterialButton botao) {
-        acompanhanteId = null;
+        Long encontrado = null;
         if (rede != null) {
             for (Membro membro : rede) {
                 if (membro.getPapel() == papel) {
-                    acompanhanteId = membro.getId();
+                    encontrado = membro.getId();
                     break;
                 }
             }
         }
-        if (acompanhanteId == null) {
+        if (encontrado == null) {
             Toast.makeText(this,
                     "Ainda não há ninguém com esse papel na rede de apoio.",
                     Toast.LENGTH_LONG).show();
             return;
         }
+        acompanhanteId = encontrado;
         pintar(btnFilha, botao == btnFilha);
         pintar(btnNeto, botao == btnNeto);
         pintar(btnEnfermeiro, botao == btnEnfermeiro);

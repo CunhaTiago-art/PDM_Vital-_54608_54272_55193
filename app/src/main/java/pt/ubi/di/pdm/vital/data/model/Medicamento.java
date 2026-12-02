@@ -15,7 +15,7 @@ public class Medicamento {
 
     private String nome;              // "Metformina"
     private String dosagem;           // "500 mg"
-    private int quantidadePorToma;    // número de comprimidos por toma
+    private double quantidadePorToma; // número de comprimidos por toma (passos de 0,25)
     private String instrucoes;        // "com o almoço" - opcional, pode ser null
     private String fotoUri;           // foto da caixa - opcional, pode ser null
 
@@ -36,8 +36,8 @@ public class Medicamento {
     public String getDosagem() { return dosagem; }
     public void setDosagem(String dosagem) { this.dosagem = dosagem; }
 
-    public int getQuantidadePorToma() { return quantidadePorToma; }
-    public void setQuantidadePorToma(int quantidadePorToma) { this.quantidadePorToma = quantidadePorToma; }
+    public double getQuantidadePorToma() { return quantidadePorToma; }
+    public void setQuantidadePorToma(double quantidadePorToma) { this.quantidadePorToma = quantidadePorToma; }
 
     public String getInstrucoes() { return instrucoes; }
     public void setInstrucoes(String instrucoes) { this.instrucoes = instrucoes; }

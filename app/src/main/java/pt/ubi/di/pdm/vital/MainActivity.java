@@ -3,13 +3,17 @@ package pt.ubi.di.pdm.vital;
 import android.Manifest;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.content.res.ColorStateList;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.provider.Settings;
 import android.view.HapticFeedbackConstants;
 import android.view.View;
 import android.widget.TextView;
 
 import com.google.android.material.button.MaterialButton;
+import com.google.android.material.card.MaterialCardView;
 import android.widget.Toast;
 
 import androidx.activity.result.ActivityResultLauncher;
@@ -25,6 +29,8 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 
+import pt.ubi.di.pdm.vital.alarmes.NotificacoesToma;
+import pt.ubi.di.pdm.vital.data.SessionManager;
 import pt.ubi.di.pdm.vital.data.model.TomaDeHoje;
 import pt.ubi.di.pdm.vital.util.Chamadas;
 import pt.ubi.di.pdm.vital.util.DataUtil;
@@ -41,6 +47,7 @@ public class MainActivity extends AppCompatActivity {
 
     private DashboardViewModel modelo;
     private TomaDeHoje proxima;
+    private boolean modoCuidador;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -59,6 +66,7 @@ public class MainActivity extends AppCompatActivity {
         RecyclerView rvHoje = findViewById(R.id.rvTomasHoje);
 
         tvData.setText(dataDeHoje());
+        configurarModoPerfil();
         pedirPermissaoNotificacoes();
 
         // ---------- Lista "Hoje" ----------
@@ -96,6 +104,10 @@ public class MainActivity extends AppCompatActivity {
                         "Ainda não são horas. A próxima toma é às "
                                 + DataUtil.formatarHora(proxima.registo.getDataPrevista()) + ".",
                         Toast.LENGTH_LONG).show();
+                return;
+            }
+            if (modoCuidador) {
+                perguntarSeConfirma(proxima);
                 return;
             }
             modelo.confirmar(proxima.registo.getId());
@@ -159,6 +171,57 @@ public class MainActivity extends AppCompatActivity {
                 .show();
     }
 
+    private void configurarModoPerfil() {
+        SessionManager sessao = new SessionManager(this);
+        modoCuidador = !sessao.isIdoso();
+
+        String nome = sessao.getNome();
+        if (nome == null || nome.trim().isEmpty()) {
+            nome = sessao.getPerfil();
+        }
+
+        MaterialCardView cardBarra = findViewById(R.id.cardBarraPerfil);
+        TextView tvModoPerfil = findViewById(R.id.tvModoPerfil);
+        MaterialButton btnTrocar = findViewById(R.id.btnTrocarPerfil);
+        View layoutAtalhosCuidador = findViewById(R.id.layoutAtalhosCuidador);
+        MaterialCardView cardProxima = findViewById(R.id.cardProximaToma);
+        TextView tvEtiqueta = findViewById(R.id.tvEtiquetaProximaToma);
+        MaterialButton btnJaTomei = findViewById(R.id.btnJaTomeiDashboard);
+
+        btnTrocar.setOnClickListener(v -> {
+            Intent intent = new Intent(this, EntradaActivity.class);
+            intent.putExtra(EntradaActivity.EXTRA_TROCAR_PERFIL, true);
+            startActivity(intent);
+            finish();
+        });
+
+        if (modoCuidador) {
+            int navy = ContextCompat.getColor(this, R.color.vital_navy);
+            int branco = ContextCompat.getColor(this, R.color.white);
+
+            cardBarra.setCardBackgroundColor(navy);
+            tvModoPerfil.setTextColor(branco);
+            tvModoPerfil.setText("Modo Cuidador · " + nome);
+            btnTrocar.setTextColor(branco);
+
+            layoutAtalhosCuidador.setVisibility(View.VISIBLE);
+            cardProxima.setStrokeColor(navy);
+            tvEtiqueta.setText("PRÓXIMA TOMA DO UTENTE");
+            tvEtiqueta.setTextColor(navy);
+            btnJaTomei.setBackgroundTintList(ColorStateList.valueOf(navy));
+
+            findViewById(R.id.btnCuidadorHistorial).setOnClickListener(v ->
+                    startActivity(new Intent(this, HistorialActivity.class)));
+            findViewById(R.id.btnCuidadorConsultas).setOnClickListener(v ->
+                    startActivity(new Intent(this, ConsultasActivity.class)));
+            findViewById(R.id.btnCuidadorChat).setOnClickListener(v ->
+                    startActivity(new Intent(this, ChatFamiliaActivity.class)));
+        } else {
+            tvModoPerfil.setText("Olá, " + nome + " · Modo Idoso");
+            layoutAtalhosCuidador.setVisibility(View.GONE);
+        }
+    }
+
     /**
      * O botão só fica disponível quando a toma está mesmo a chegar.
      * Fora de horas mostra porquê, em vez de ficar apagado sem explicação —
@@ -168,7 +231,7 @@ public class MainActivity extends AppCompatActivity {
         if (modelo.podeConfirmar(toma)) {
             botao.setEnabled(true);
             botao.setAlpha(1f);
-            botao.setText("✓  JÁ TOMEI");
+            botao.setText(modoCuidador ? "Registar toma pelo idoso" : "✓  JÁ TOMEI");
         } else {
             botao.setEnabled(false);
             botao.setAlpha(0.45f);
@@ -197,10 +260,14 @@ public class MainActivity extends AppCompatActivity {
         }));
     }
 
+    private static final String PREF_PEDIU_ECRA_INTEIRO = "pediu_ecra_inteiro";
+
     /** Resposta ao pedido de permissão de notificações. */
     private final ActivityResultLauncher<String> pedidoNotificacoes =
             registerForActivityResult(new ActivityResultContracts.RequestPermission(), concedida -> {
-                if (!concedida) {
+                if (concedida) {
+                    pedirPermissaoEcraInteiroSeNecessario();
+                } else {
                     Toast.makeText(this,
                             "Sem notificações, os lembretes da medicação não vão tocar.",
                             Toast.LENGTH_LONG).show();
@@ -216,7 +283,37 @@ public class MainActivity extends AppCompatActivity {
                 && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
                 != PackageManager.PERMISSION_GRANTED) {
             pedidoNotificacoes.launch(Manifest.permission.POST_NOTIFICATIONS);
+        } else {
+            pedirPermissaoEcraInteiroSeNecessario();
         }
+    }
+
+    /**
+     * No Android 14+ (targetSdk 37), encaminha para as definições se o ecrã de alarme
+     * ainda não tiver permissão para abrir sobre o ecrã bloqueado.
+     */
+    private void pedirPermissaoEcraInteiroSeNecessario() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE
+                || NotificacoesToma.podeUsarEcraInteiro(this)) {
+            return;
+        }
+        android.content.SharedPreferences prefs =
+                getSharedPreferences("VitalPlusPrefs", MODE_PRIVATE);
+        if (prefs.getBoolean(PREF_PEDIU_ECRA_INTEIRO, false)) {
+            return;
+        }
+        prefs.edit().putBoolean(PREF_PEDIU_ECRA_INTEIRO, true).apply();
+
+        new AlertDialog.Builder(this)
+                .setTitle("Mostrar alarme no ecrã bloqueado")
+                .setMessage("Para o aviso da medicação aparecer em ecrã inteiro quando o telemóvel estiver bloqueado, ative esta permissão nas definições.")
+                .setPositiveButton("Ativar", (d, w) -> {
+                    Intent intent = new Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,
+                            Uri.parse("package:" + getPackageName()));
+                    startActivity(intent);
+                })
+                .setNegativeButton("Agora não", null)
+                .show();
     }
 
     /** Cabeçalho do dashboard: "Qui, 26 nov". */

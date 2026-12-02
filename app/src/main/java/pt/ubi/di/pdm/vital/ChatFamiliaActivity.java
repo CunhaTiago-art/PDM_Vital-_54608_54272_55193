@@ -14,6 +14,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import pt.ubi.di.pdm.vital.data.model.Membro;
+import pt.ubi.di.pdm.vital.data.model.MensagemComAutor;
 import pt.ubi.di.pdm.vital.ui.chat.ChatAdapter;
 import pt.ubi.di.pdm.vital.ui.chat.ChatViewModel;
 import pt.ubi.di.pdm.vital.util.EnquadramentoEcra;
@@ -58,6 +59,12 @@ public class ChatFamiliaActivity extends AppCompatActivity {
             if (mensagens != null && !mensagens.isEmpty()) {
                 // post() evita mexer na lista enquanto ela está a calcular o layout
                 lista.post(() -> lista.scrollToPosition(adaptador.getItemCount() - 1));
+                for (MensagemComAutor item : mensagens) {
+                    if (item.mensagem != null && !item.mensagem.isLida()) {
+                        modelo.marcarComoLido();
+                        break;
+                    }
+                }
             }
         });
 

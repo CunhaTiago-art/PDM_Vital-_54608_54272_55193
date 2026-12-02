@@ -113,6 +113,15 @@ public final class NotificacoesToma {
         NotificationManagerCompat.from(contexto).cancel((int) registoId);
     }
 
+    /** No Android 14+, abrir o alarme sobre o ecrã bloqueado exige autorização explícita. */
+    public static boolean podeUsarEcraInteiro(Context contexto) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            return true;
+        }
+        NotificationManager gestor = contexto.getSystemService(NotificationManager.class);
+        return gestor != null && gestor.canUseFullScreenIntent();
+    }
+
     /**
      * Ação diferente em cada botão: o sistema distingue os PendingIntent pela ação
      * e pelo código de pedido, por isso o "Já tomei" de uma toma nunca apaga o de outra.

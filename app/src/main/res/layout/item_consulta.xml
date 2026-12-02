@@ -62,5 +62,25 @@
             android:textColor="@color/vital_gray"
             android:textSize="15sp" />
 
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnApagarConsultaItem"
+            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:minHeight="48dp"
+            android:paddingHorizontal="16dp"
+            android:paddingVertical="6dp"
+            android:text="Apagar"
+            android:textAllCaps="false"
+            android:textColor="@color/vital_red"
+            android:textSize="15sp"
+            android:textStyle="bold"
+            app:cornerRadius="10dp"
+            app:strokeColor="@color/vital_red"
+            app:strokeWidth="1.5dp" />
+
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>

@@ -27,13 +27,14 @@ public class LembreteConsultaReceiver extends BroadcastReceiver {
         PendingResult pendente = goAsync();
         AppDatabase.EXECUTOR.execute(() -> {
             try {
+                long fim = Math.max(System.currentTimeMillis(), momento);
+                long inicio = momento - FOLGA_MS;
                 List<Consulta> futuras = AppDatabase.getInstance(app).consultaDao()
-                        .listarFuturas(agora);
-                long inicio = Math.min(momento, agora) - FOLGA_MS;
-                for (Consulta consulta : LembretesConsulta.porAvisar(futuras, inicio, agora)) {
+                        .listarFuturas(fim);
+                for (Consulta consulta : LembretesConsulta.porAvisar(futuras, inicio, fim)) {
                     NotificacoesConsulta.mostrar(app, consulta);
                 }
-                AgendadorAlarmes.reagendarAgora(app);
+                AgendadorAlarmes.reagendarAgora(app, fim);
             } catch (Exception e) {
                 Log.e("LembreteConsulta", "Falha ao tratar o lembrete", e);
             } finally {

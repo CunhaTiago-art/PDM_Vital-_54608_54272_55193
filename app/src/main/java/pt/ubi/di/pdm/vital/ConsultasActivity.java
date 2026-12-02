@@ -4,7 +4,9 @@ import android.content.Intent;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.TextView;
+import android.widget.Toast;
 
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.LinearLayoutManager;
@@ -13,6 +15,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import java.util.ArrayList;
 import java.util.List;
 
+import pt.ubi.di.pdm.vital.data.model.Consulta;
 import pt.ubi.di.pdm.vital.data.model.ConsultaComAcompanhante;
 import pt.ubi.di.pdm.vital.ui.consultas.ConsultasAdapter;
 import pt.ubi.di.pdm.vital.ui.consultas.ConsultasViewModel;
@@ -38,9 +41,11 @@ public class ConsultasActivity extends AppCompatActivity {
         TextView tvEspecialidade = findViewById(R.id.tvProxConsultaEspecialidade);
         TextView tvMedicoLocal = findViewById(R.id.tvProxConsultaMedicoLocal);
         TextView tvAcompanhante = findViewById(R.id.tvProxConsultaAcompanhante);
+        View btnApagarProxima = findViewById(R.id.btnApagarProximaConsulta);
         RecyclerView lista = findViewById(R.id.rvConsultas);
 
-        ConsultasAdapter adaptador = new ConsultasAdapter();
+        ConsultasAdapter adaptador = new ConsultasAdapter(consulta ->
+                confirmarApagarConsulta(modelo, consulta));
         lista.setLayoutManager(new LinearLayoutManager(this));
         lista.setAdapter(adaptador);
 
@@ -58,6 +63,8 @@ public class ConsultasActivity extends AppCompatActivity {
             tvAcompanhante.setText(item.acompanhanteNome == null
                     ? "Sem acompanhante definido"
                     : "Acompanha: " + item.acompanhanteNome);
+            btnApagarProxima.setOnClickListener(v ->
+                    confirmarApagarConsulta(modelo, item.consulta));
         });
 
         // ---------- Lista: futuras primeiro, passadas a seguir ----------
@@ -86,6 +93,19 @@ public class ConsultasActivity extends AppCompatActivity {
 
         findViewById(R.id.btnMarcarConsulta).setOnClickListener(v ->
                 startActivity(new Intent(this, MarcarConsultaActivity.class)));
+    }
+
+    private void confirmarApagarConsulta(ConsultasViewModel modelo, Consulta consulta) {
+        new AlertDialog.Builder(this)
+                .setTitle("Apagar consulta")
+                .setMessage("Tem a certeza de que quer apagar a consulta de "
+                        + consulta.getEspecialidade() + "?")
+                .setNegativeButton("Cancelar", null)
+                .setPositiveButton("Apagar", (d, w) -> {
+                    modelo.apagar(consulta);
+                    Toast.makeText(this, "Consulta apagada.", Toast.LENGTH_SHORT).show();
+                })
+                .show();
     }
 
     private List<ConsultaComAcompanhante> juntar(List<ConsultaComAcompanhante> futuras,

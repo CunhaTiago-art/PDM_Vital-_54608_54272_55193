@@ -14,14 +14,20 @@ import pt.ubi.di.pdm.vital.data.model.Membro;
 /** Contactos de emergência, já ordenados pela base de dados. */
 public class EmergenciaViewModel extends AndroidViewModel {
 
+    private final VitalRepository repositorio;
     private final LiveData<List<Membro>> contactos;
 
     public EmergenciaViewModel(@NonNull Application aplicacao) {
         super(aplicacao);
-        contactos = new VitalRepository(aplicacao).observarContactosEmergencia();
+        repositorio = new VitalRepository(aplicacao);
+        contactos = repositorio.observarContactosEmergencia();
     }
 
     public LiveData<List<Membro>> getContactos() {
         return contactos;
+    }
+
+    public void guardarMembro(Membro membro) {
+        repositorio.guardarMembro(membro);
     }
 }

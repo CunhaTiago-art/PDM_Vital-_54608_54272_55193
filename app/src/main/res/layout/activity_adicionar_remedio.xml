@@ -76,6 +76,72 @@
                 android:textColorHint="@color/vital_gray"
                 android:textSize="18sp" />
 
+            <!-- Foto do medicamento (opcional) -->
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="20dp"
+                android:text="Foto da caixa (opcional)"
+                android:textColor="@color/vital_navy"
+                android:textSize="18sp"
+                android:textStyle="bold" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <com.google.android.material.card.MaterialCardView
+                    android:id="@+id/cardFotoMedForm"
+                    android:layout_width="84dp"
+                    android:layout_height="84dp"
+                    android:clickable="true"
+                    android:focusable="true"
+                    app:cardBackgroundColor="@color/white"
+                    app:cardCornerRadius="14dp"
+                    app:cardElevation="0dp">
+
+                    <TextView
+                        android:id="@+id/tvFotoMedFormPlaceholder"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:background="@drawable/bg_foto_placeholder"
+                        android:gravity="center"
+                        android:text="foto"
+                        android:textColor="@color/vital_gray"
+                        android:textSize="15sp" />
+
+                    <ImageView
+                        android:id="@+id/ivFotoMedForm"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:contentDescription="Foto do medicamento"
+                        android:scaleType="centerCrop"
+                        android:visibility="gone" />
+                </com.google.android.material.card.MaterialCardView>
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnEscolherFotoMed"
+                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="14dp"
+                    android:layout_weight="1"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:minHeight="56dp"
+                    android:text="Adicionar foto"
+                    android:textAllCaps="false"
+                    android:textColor="@color/vital_navy"
+                    android:textSize="17sp"
+                    android:textStyle="bold"
+                    app:cornerRadius="12dp"
+                    app:strokeColor="@color/vital_navy"
+                    app:strokeWidth="2dp" />
+            </LinearLayout>
+
             <!-- Quantidade por toma -->
             <TextView
                 android:layout_width="wrap_content"
@@ -226,6 +292,27 @@
                 android:text="Por defeito: todos os dias"
                 android:textColor="@color/vital_gray"
                 android:textSize="15sp" />
+
+            <!-- Botão Suspender (só visível ao editar um medicamento existente) -->
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnSuspenderMed"
+                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="24dp"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:minHeight="56dp"
+                android:paddingVertical="10dp"
+                android:text="Suspender medicamento"
+                android:textAllCaps="false"
+                android:textColor="@color/vital_red"
+                android:textSize="18sp"
+                android:textStyle="bold"
+                android:visibility="gone"
+                app:cornerRadius="12dp"
+                app:strokeColor="@color/vital_red"
+                app:strokeWidth="2dp" />
 
         </LinearLayout>
     </ScrollView>

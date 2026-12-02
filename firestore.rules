@@ -74,7 +74,11 @@ service cloud.firestore {
 
         // Reenviar a mesma mensagem depois de uma falha de rede escreve por
         // cima do documento. Só o próprio autor o pode fazer.
-        allow update: if donoDoDocumento() && souOAutor();
+        allow update: if donoDoDocumento()
+                      && souOAutor()
+                      && autorBemFormado()
+                      && textoValido(request.resource.data.texto, 2000)
+                      && request.resource.data.tipo in ['TEXTO', 'VOZ'];
 
         // Uma mensagem enviada não se apaga: o historial da conversa é um
         // registo, e apagar deixaria as outras pessoas sem contexto.
@@ -96,11 +100,15 @@ service cloud.firestore {
                       && request.resource.data.resolvida is bool;
 
         // Qualquer pessoa da família pode marcar uma dúvida como resolvida —
-        // muitas vezes quem responde não é quem perguntou. Mas o conteúdo da
-        // pergunta não pode ser reescrito depois de publicada.
+        // muitas vezes quem responde não é quem perguntou. Apenas o campo
+        // `resolvida` pode mudar depois de publicada.
         allow update: if autenticado()
                       && request.resource.data.autorUid == resource.data.autorUid
+                      && request.resource.data.autorNome == resource.data.autorNome
+                      && request.resource.data.autorPapel == resource.data.autorPapel
                       && request.resource.data.titulo == resource.data.titulo
+                      && request.resource.data.descricao == resource.data.descricao
+                      && request.resource.data.categoria == resource.data.categoria
                       && request.resource.data.dataHora == resource.data.dataHora
                       && request.resource.data.resolvida is bool;
 
@@ -118,7 +126,11 @@ service cloud.firestore {
                       && textoValido(request.resource.data.texto, 2000)
                       && textoValido(request.resource.data.duvidaRemotaId, 128);
 
-        allow update: if donoDoDocumento() && souOAutor();
+        allow update: if donoDoDocumento()
+                      && souOAutor()
+                      && autorBemFormado()
+                      && textoValido(request.resource.data.texto, 2000)
+                      && textoValido(request.resource.data.duvidaRemotaId, 128);
 
         allow delete: if false;
       }

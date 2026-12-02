@@ -37,7 +37,7 @@ public interface RegistoTomaDao {
             + "m.fotoUri AS fotoUri "
             + "FROM registo_tomas r "
             + "INNER JOIN medicamentos m ON m.id = r.medicamentoId "
-            + "WHERE r.dataPrevista BETWEEN :inicio AND :fim "
+            + "WHERE m.ativo = 1 AND r.dataPrevista BETWEEN :inicio AND :fim "
             + "ORDER BY r.dataPrevista ASC")
     LiveData<List<TomaDeHoje>> observarTomasEntre(long inicio, long fim);
 
@@ -53,14 +53,15 @@ public interface RegistoTomaDao {
             + "m.fotoUri AS fotoUri "
             + "FROM registo_tomas r "
             + "INNER JOIN medicamentos m ON m.id = r.medicamentoId "
-            + "WHERE r.estado IN ('PENDENTE', 'ADIADA') AND r.dataPrevista >= :desde "
+            + "WHERE m.ativo = 1 AND r.estado IN ('PENDENTE', 'ADIADA') AND r.dataPrevista >= :desde "
             + "ORDER BY r.dataPrevista ASC LIMIT 1")
     LiveData<TomaDeHoje> observarProximaToma(long desde);
 
     /** Versão síncrona da próxima toma, para o AlarmManager agendar o alarme seguinte. */
-    @Query("SELECT * FROM registo_tomas "
-            + "WHERE estado IN ('PENDENTE', 'ADIADA') AND dataPrevista >= :agora "
-            + "ORDER BY dataPrevista ASC LIMIT 1")
+    @Query("SELECT r.* FROM registo_tomas r "
+            + "INNER JOIN medicamentos m ON m.id = r.medicamentoId "
+            + "WHERE m.ativo = 1 AND r.estado IN ('PENDENTE', 'ADIADA') AND r.dataPrevista >= :agora "
+            + "ORDER BY r.dataPrevista ASC LIMIT 1")
     RegistoToma obterProximaPendente(long agora);
 
     @Query("SELECT * FROM registo_tomas WHERE id = :id")
@@ -122,7 +123,8 @@ public interface RegistoTomaDao {
 
     /** Marca como falhadas as tomas pendentes cuja janela de tolerância já passou. */
     @Query("UPDATE registo_tomas SET estado = 'FALHADA' "
-            + "WHERE estado IN ('PENDENTE', 'ADIADA') AND dataPrevista < :limite")
+            + "WHERE estado IN ('PENDENTE', 'ADIADA') AND dataPrevista < :limite "
+            + "AND medicamentoId IN (SELECT id FROM medicamentos WHERE ativo = 1)")
     int marcarFalhadasAntesDe(long limite);
 
     // ---------- Historial ----------
@@ -164,6 +166,7 @@ public interface RegistoTomaDao {
             + "FROM registo_tomas r "
             + "INNER JOIN medicamentos m ON m.id = r.medicamentoId "
             + "WHERE :filtro IN ('TUDO', 'TOMA') "
+            + "  AND (r.estado <> 'PENDENTE' OR r.dataPrevista <= :ate) "
             + "UNION ALL "
             + "SELECT 'CONSULTA', c.especialidade, IFNULL(c.local, ''), c.dataHora "
             + "FROM consultas c "
@@ -174,9 +177,19 @@ public interface RegistoTomaDao {
             + "INNER JOIN membros mem ON mem.id = n.autorId "
             + "WHERE :filtro IN ('TUDO', 'NOTA') "
             + "ORDER BY dataHora DESC")
-    LiveData<List<EventoHistorial>> observarHistorial(String filtro);
+    LiveData<List<EventoHistorial>> observarHistorial(String filtro, long ate);
 
     // ---------- Apoio à geração de tomas ----------
+
+    /** Apaga tomas ainda por confirmar a partir de `desde` (usado ao editar ou suspender). */
+    @Query("DELETE FROM registo_tomas WHERE medicamentoId = :medicamentoId "
+            + "AND estado IN ('PENDENTE', 'ADIADA') AND dataPrevista >= :desde")
+    void apagarPendentesFuturasDe(long medicamentoId, long desde);
+
+    /** Evita duplicar uma toma já confirmada/falhada à mesma hora após editar horários. */
+    @Query("SELECT COUNT(*) FROM registo_tomas "
+            + "WHERE medicamentoId = :medicamentoId AND dataPrevista = :dataPrevista")
+    int contarPorMedicamentoNaHora(long medicamentoId, long dataPrevista);
 
     /** Evita criar duas vezes a mesma toma ao regenerar o calendário do dia. */
     @Query("SELECT COUNT(*) FROM registo_tomas "

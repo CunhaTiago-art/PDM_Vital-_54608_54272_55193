@@ -49,7 +49,7 @@ import pt.ubi.di.pdm.vital.data.model.Resposta;
                 Resposta.class,
                 Nota.class
         },
-        version = 2,
+        version = 3,
         exportSchema = false)
 @TypeConverters({Converters.class})
 public abstract class AppDatabase extends RoomDatabase {
@@ -113,6 +113,31 @@ public abstract class AppDatabase extends RoomDatabase {
         }
     };
 
+    /** v2 -> v3: quantidadePorToma passa de INTEGER para REAL (suporte a 0,25 / 0,5 / 0,75). */
+    static final Migration MIGRATION_2_3 = new Migration(2, 3) {
+        @Override
+        public void migrate(@NonNull SupportSQLiteDatabase db) {
+            db.execSQL("CREATE TABLE IF NOT EXISTS `medicamentos_novo` ("
+                    + "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, "
+                    + "`nome` TEXT, "
+                    + "`dosagem` TEXT, "
+                    + "`quantidadePorToma` REAL NOT NULL, "
+                    + "`instrucoes` TEXT, "
+                    + "`fotoUri` TEXT, "
+                    + "`diasSemana` INTEGER NOT NULL, "
+                    + "`ativo` INTEGER NOT NULL, "
+                    + "`criadoEm` INTEGER NOT NULL)");
+            db.execSQL("INSERT INTO `medicamentos_novo` "
+                    + "(`id`, `nome`, `dosagem`, `quantidadePorToma`, `instrucoes`, "
+                    + "`fotoUri`, `diasSemana`, `ativo`, `criadoEm`) "
+                    + "SELECT `id`, `nome`, `dosagem`, CAST(`quantidadePorToma` AS REAL), "
+                    + "`instrucoes`, `fotoUri`, `diasSemana`, `ativo`, `criadoEm` "
+                    + "FROM `medicamentos`");
+            db.execSQL("DROP TABLE `medicamentos`");
+            db.execSQL("ALTER TABLE `medicamentos_novo` RENAME TO `medicamentos`");
+        }
+    };
+
     /** Executor partilhado por toda a app para as escritas fora da thread principal. */
     public static final ExecutorService EXECUTOR = Executors.newSingleThreadExecutor();
 
@@ -126,7 +151,8 @@ public abstract class AppDatabase extends RoomDatabase {
                                     context.getApplicationContext(),
                                     AppDatabase.class,
                                     NOME_BD)
-                            .addMigrations(MIGRATION_1_2)
+                            .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                            .fallbackToDestructiveMigration()
                             .addCallback(SEED)
                             .build();
                 }
