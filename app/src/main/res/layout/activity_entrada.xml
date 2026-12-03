@@ -183,84 +183,109 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:padding="12dp"
-                    android:text="Alertas grandes de medicação, confirmação em 1 toque e botão SOS sempre à mão."
+                    android:text="Sem palavra-passe e sem precisar de escrever. A conta fica sempre ligada com alertas grandes e botão SOS."
                     android:textColor="@color/vital_navy"
                     android:textSize="16sp" />
             </com.google.android.material.card.MaterialCardView>
 
-            <!-- Campo: Nome -->
-            <TextView
-                android:layout_width="match_parent"
+            <!-- Botão discreto para expandir configuração opcional no Modo Idoso -->
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnMostrarCamposConfig"
+                style="@style/Widget.MaterialComponents.Button.TextButton"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="20dp"
-                android:text="O seu nome"
-                android:textColor="@color/vital_navy"
-                android:textSize="18sp"
+                android:layout_marginTop="12dp"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:minHeight="48dp"
+                android:text="Configurar nome ou código (opcional)"
+                android:textAllCaps="false"
+                android:textColor="@color/vital_gray"
+                android:textSize="15sp"
                 android:textStyle="bold" />
 
-            <EditText
-                android:id="@+id/etNomeUtilizador"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:background="@drawable/bg_input_outline"
-                android:hint="Ex.: Maria ou João"
-                android:inputType="textPersonName|textCapWords"
-                android:minHeight="60dp"
-                android:paddingHorizontal="16dp"
-                android:textColor="@color/vital_navy"
-                android:textColorHint="@color/vital_gray"
-                android:textSize="20sp" />
-
-            <!-- Campo Opcional: Código de Família + Botão Gerar -->
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="18dp"
-                android:text="Código da família (opcional)"
-                android:textColor="@color/vital_navy"
-                android:textSize="18sp"
-                android:textStyle="bold" />
-
+            <!-- Campos de configuração (ocultos por defeito no Modo Idoso, visíveis no Modo Cuidador) -->
             <LinearLayout
+                android:id="@+id/layoutCamposConfiguracao"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <!-- Campo: Nome -->
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:text="O seu nome"
+                    android:textColor="@color/vital_navy"
+                    android:textSize="18sp"
+                    android:textStyle="bold" />
 
                 <EditText
-                    android:id="@+id/etCodigoFamilia"
-                    android:layout_width="0dp"
+                    android:id="@+id/etNomeUtilizador"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginEnd="8dp"
-                    android:layout_weight="1"
+                    android:layout_marginTop="8dp"
                     android:background="@drawable/bg_input_outline"
-                    android:hint="Ex.: K7M9P2"
-                    android:inputType="textCapCharacters"
+                    android:hint="Ex.: Maria ou João"
+                    android:inputType="textPersonName|textCapWords"
                     android:minHeight="60dp"
                     android:paddingHorizontal="16dp"
                     android:textColor="@color/vital_navy"
                     android:textColorHint="@color/vital_gray"
                     android:textSize="20sp" />
 
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnGerarCodigo"
-                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                    android:layout_width="wrap_content"
+                <!-- Campo Opcional: Código de Família + Botão Gerar -->
+                <TextView
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:insetTop="0dp"
-                    android:insetBottom="0dp"
-                    android:minHeight="60dp"
-                    android:paddingHorizontal="14dp"
-                    android:text="Gerar"
-                    android:textAllCaps="false"
-                    android:textColor="@color/vital_green"
-                    android:textSize="17sp"
-                    android:textStyle="bold"
-                    app:cornerRadius="12dp"
-                    app:strokeColor="@color/vital_green"
-                    app:strokeWidth="2dp" />
+                    android:layout_marginTop="18dp"
+                    android:text="Código da família (opcional)"
+                    android:textColor="@color/vital_navy"
+                    android:textSize="18sp"
+                    android:textStyle="bold" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <EditText
+                        android:id="@+id/etCodigoFamilia"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="8dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_input_outline"
+                        android:hint="Ex.: K7M9P2"
+                        android:inputType="textCapCharacters"
+                        android:minHeight="60dp"
+                        android:paddingHorizontal="16dp"
+                        android:textColor="@color/vital_navy"
+                        android:textColorHint="@color/vital_gray"
+                        android:textSize="20sp" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnGerarCodigo"
+                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:minHeight="60dp"
+                        android:paddingHorizontal="14dp"
+                        android:text="Gerar"
+                        android:textAllCaps="false"
+                        android:textColor="@color/vital_green"
+                        android:textSize="17sp"
+                        android:textStyle="bold"
+                        app:cornerRadius="12dp"
+                        app:strokeColor="@color/vital_green"
+                        app:strokeWidth="2dp" />
+                </LinearLayout>
             </LinearLayout>
 
         </LinearLayout>

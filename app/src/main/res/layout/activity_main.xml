@@ -107,6 +107,17 @@
                 android:textColor="@color/vital_green"
                 android:textSize="15sp"
                 android:textStyle="bold" />
+
+            <ImageButton
+                android:id="@+id/btnDefinicoes"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="Definições"
+                android:padding="8dp"
+                android:scaleType="centerInside"
+                android:src="@drawable/ic_settings"
+                app:tint="@color/vital_navy" />
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
 

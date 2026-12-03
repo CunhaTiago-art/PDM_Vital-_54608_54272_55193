@@ -21,7 +21,7 @@ public class EntradaActivity extends AppCompatActivity {
     public static final String EXTRA_TROCAR_PERFIL = "trocar_perfil";
 
     private static final String DESC_IDOSO =
-            "Alertas grandes de medicação, confirmação em 1 toque e botão SOS sempre à mão.";
+            "Sem palavra-passe e sem precisar de escrever. A conta fica sempre ligada com alertas grandes e botão SOS.";
     private static final String DESC_CUIDADOR =
             "Acompanhe o historial, marque consultas, registe tomas e fale com a família no chat.";
 
@@ -53,6 +53,8 @@ public class EntradaActivity extends AppCompatActivity {
         MaterialButton btnIdoso = findViewById(R.id.btnPerfilIdoso);
         MaterialButton btnCuidador = findViewById(R.id.btnPerfilCuidador);
         TextView tvDescricaoPerfil = findViewById(R.id.tvDescricaoPerfil);
+        MaterialButton btnMostrarCamposConfig = findViewById(R.id.btnMostrarCamposConfig);
+        View layoutCamposConfiguracao = findViewById(R.id.layoutCamposConfiguracao);
         EditText etNome = findViewById(R.id.etNomeUtilizador);
         EditText etCodigo = findViewById(R.id.etCodigoFamilia);
         MaterialButton btnGerarCodigo = findViewById(R.id.btnGerarCodigo);
@@ -85,17 +87,31 @@ public class EntradaActivity extends AppCompatActivity {
             }
         }
 
+        // ---------- Estado inicial (Idoso por defeito: 0 escrita) ----------
+        tvDescricaoPerfil.setText(DESC_IDOSO);
+        layoutCamposConfiguracao.setVisibility(View.GONE);
+        btnMostrarCamposConfig.setVisibility(View.VISIBLE);
+
+        btnMostrarCamposConfig.setOnClickListener(v -> {
+            boolean visivel = layoutCamposConfiguracao.getVisibility() == View.VISIBLE;
+            layoutCamposConfiguracao.setVisibility(visivel ? View.GONE : View.VISIBLE);
+        });
+
         // ---------- Seleção de perfil com cartão dinâmico ----------
         btnIdoso.setOnClickListener(v -> {
             perfilSelecionado = "Idoso";
             atualizarEstadoBotoes(btnIdoso, btnCuidador, "✓  Idoso", "Cuidador");
             tvDescricaoPerfil.setText(DESC_IDOSO);
+            layoutCamposConfiguracao.setVisibility(View.GONE);
+            btnMostrarCamposConfig.setVisibility(View.VISIBLE);
         });
 
         btnCuidador.setOnClickListener(v -> {
             perfilSelecionado = "Cuidador";
             atualizarEstadoBotoes(btnCuidador, btnIdoso, "✓  Cuidador", "Idoso");
             tvDescricaoPerfil.setText(DESC_CUIDADOR);
+            layoutCamposConfiguracao.setVisibility(View.VISIBLE);
+            btnMostrarCamposConfig.setVisibility(View.GONE);
         });
 
         // ---------- Gerar código de família em 1 toque ----------

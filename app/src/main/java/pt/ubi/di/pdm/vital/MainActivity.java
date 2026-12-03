@@ -4,13 +4,12 @@ import android.Manifest;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
-import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
-import android.provider.Settings;
 import android.util.TypedValue;
 import android.view.HapticFeedbackConstants;
 import android.view.View;
+import android.widget.ImageButton;
 import android.widget.TextView;
 
 import com.google.android.material.button.MaterialButton;
@@ -30,7 +29,6 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 
-import pt.ubi.di.pdm.vital.alarmes.NotificacoesToma;
 import pt.ubi.di.pdm.vital.data.SessionManager;
 import pt.ubi.di.pdm.vital.data.model.TomaDeHoje;
 import pt.ubi.di.pdm.vital.util.Chamadas;
@@ -186,6 +184,7 @@ public class MainActivity extends AppCompatActivity {
         MaterialCardView cardBarra = findViewById(R.id.cardBarraPerfil);
         TextView tvModoPerfil = findViewById(R.id.tvModoPerfil);
         MaterialButton btnTrocar = findViewById(R.id.btnTrocarPerfil);
+        ImageButton btnDefinicoes = findViewById(R.id.btnDefinicoes);
         View layoutAtalhosCuidador = findViewById(R.id.layoutAtalhosCuidador);
         MaterialCardView cardProxima = findViewById(R.id.cardProximaToma);
         TextView tvEtiqueta = findViewById(R.id.tvEtiquetaProximaToma);
@@ -198,6 +197,9 @@ public class MainActivity extends AppCompatActivity {
             finish();
         });
 
+        btnDefinicoes.setOnClickListener(v ->
+                startActivity(new Intent(this, DefinicoesActivity.class)));
+
         if (modoCuidador) {
             int navy = ContextCompat.getColor(this, R.color.vital_navy);
             int branco = ContextCompat.getColor(this, R.color.white);
@@ -206,6 +208,7 @@ public class MainActivity extends AppCompatActivity {
             tvModoPerfil.setTextColor(branco);
             tvModoPerfil.setText("Modo Cuidador · " + nome);
             btnTrocar.setTextColor(branco);
+            btnDefinicoes.setImageTintList(ColorStateList.valueOf(branco));
 
             layoutAtalhosCuidador.setVisibility(View.VISIBLE);
             cardProxima.setStrokeColor(navy);
@@ -231,6 +234,8 @@ public class MainActivity extends AppCompatActivity {
                     startActivity(new Intent(this, ChatFamiliaActivity.class)));
         } else {
             tvModoPerfil.setText("Olá, " + nome + " · Modo Idoso");
+            btnDefinicoes.setImageTintList(
+                    ColorStateList.valueOf(ContextCompat.getColor(this, R.color.vital_navy)));
             layoutAtalhosCuidador.setVisibility(View.GONE);
         }
     }
@@ -273,14 +278,10 @@ public class MainActivity extends AppCompatActivity {
         }));
     }
 
-    private static final String PREF_PEDIU_ECRA_INTEIRO = "pediu_ecra_inteiro";
-
     /** Resposta ao pedido de permissão de notificações. */
     private final ActivityResultLauncher<String> pedidoNotificacoes =
             registerForActivityResult(new ActivityResultContracts.RequestPermission(), concedida -> {
-                if (concedida) {
-                    pedirPermissaoEcraInteiroSeNecessario();
-                } else {
+                if (!concedida) {
                     Toast.makeText(this,
                             "Sem notificações, os lembretes da medicação não vão tocar.",
                             Toast.LENGTH_LONG).show();
@@ -296,37 +297,7 @@ public class MainActivity extends AppCompatActivity {
                 && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
                 != PackageManager.PERMISSION_GRANTED) {
             pedidoNotificacoes.launch(Manifest.permission.POST_NOTIFICATIONS);
-        } else {
-            pedirPermissaoEcraInteiroSeNecessario();
         }
-    }
-
-    /**
-     * No Android 14+ (targetSdk 37), encaminha para as definições se o ecrã de alarme
-     * ainda não tiver permissão para abrir sobre o ecrã bloqueado.
-     */
-    private void pedirPermissaoEcraInteiroSeNecessario() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE
-                || NotificacoesToma.podeUsarEcraInteiro(this)) {
-            return;
-        }
-        android.content.SharedPreferences prefs =
-                getSharedPreferences("VitalPlusPrefs", MODE_PRIVATE);
-        if (prefs.getBoolean(PREF_PEDIU_ECRA_INTEIRO, false)) {
-            return;
-        }
-        prefs.edit().putBoolean(PREF_PEDIU_ECRA_INTEIRO, true).apply();
-
-        new AlertDialog.Builder(this)
-                .setTitle("Mostrar alarme no ecrã bloqueado")
-                .setMessage("Para o aviso da medicação aparecer em ecrã inteiro quando o telemóvel estiver bloqueado, ative esta permissão nas definições.")
-                .setPositiveButton("Ativar", (d, w) -> {
-                    Intent intent = new Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,
-                            Uri.parse("package:" + getPackageName()));
-                    startActivity(intent);
-                })
-                .setNegativeButton("Agora não", null)
-                .show();
     }
 
     /** Cabeçalho do dashboard: "Qui, 26 nov". */

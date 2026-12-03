@@ -101,11 +101,15 @@ public class EmergenciaActivity extends AppCompatActivity {
         TextView tvTitulo = findViewById(R.id.tvTituloEmergencia);
         TextView tvInstrucao = findViewById(R.id.tvInstrucaoEmergencia);
         View btnLigar112 = findViewById(R.id.btnLigar112);
+        View btnLigarPrincipal = findViewById(R.id.btnLigarPrincipal);
+        View btnLigarSecundario = findViewById(R.id.btnLigarSecundario);
 
         if (modoCuidador) {
             tvTitulo.setText("Gerir Contactos de Emergência");
-            tvInstrucao.setText("Toque num contacto para editar ou adicionar. Toque na foto para a alterar.");
+            tvInstrucao.setText("Toque nos cartões para editar os contactos e toque na foto para a alterar.");
             btnLigar112.setVisibility(View.GONE);
+            btnLigarPrincipal.setVisibility(View.GONE);
+            btnLigarSecundario.setVisibility(View.GONE);
         }
 
         TextView tvNomePrincipal = findViewById(R.id.tvNomeContactoPrincipal);
@@ -118,9 +122,6 @@ public class EmergenciaActivity extends AppCompatActivity {
         ImageView ivFotoSegundo = findViewById(R.id.ivFotoSegundoContacto);
         View tvFotoSegundo = findViewById(R.id.tvFotoSegundoContacto);
 
-        View btnLigarPrincipal = findViewById(R.id.btnLigarPrincipal);
-        View btnLigarSecundario = findViewById(R.id.btnLigarSecundario);
-
         modelo.getContactos().observe(this, contactos -> {
             membroPrincipal = contacto(contactos, 0);
             membroSegundo = contacto(contactos, 1);
@@ -129,7 +130,7 @@ public class EmergenciaActivity extends AppCompatActivity {
                 tvNomePrincipal.setText(membroPrincipal.getNome());
                 tvNumeroPrincipal.setText(texto(membroPrincipal.getTelefone()));
                 numeroPrincipal = membroPrincipal.getTelefone();
-                btnLigarPrincipal.setVisibility(View.VISIBLE);
+                btnLigarPrincipal.setVisibility(modoCuidador ? View.GONE : View.VISIBLE);
                 FotosUtil.mostrarFotoOuPlaceholder(
                         ivFotoPrincipal, tvFotoPrincipal, membroPrincipal.getFotoUri());
             } else {
@@ -144,7 +145,7 @@ public class EmergenciaActivity extends AppCompatActivity {
                 tvNomeSegundo.setText(membroSegundo.getNome());
                 tvNumeroSegundo.setText(texto(membroSegundo.getTelefone()));
                 numeroSegundo = membroSegundo.getTelefone();
-                btnLigarSecundario.setVisibility(View.VISIBLE);
+                btnLigarSecundario.setVisibility(modoCuidador ? View.GONE : View.VISIBLE);
                 FotosUtil.mostrarFotoOuPlaceholder(
                         ivFotoSegundo, tvFotoSegundo, membroSegundo.getFotoUri());
             } else {
