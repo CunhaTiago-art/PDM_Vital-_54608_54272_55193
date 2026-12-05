@@ -23,7 +23,7 @@ public class Converters {
 
     @TypeConverter
     public static PapelMembro paraPapel(String valor) {
-        return valor == null ? null : PapelMembro.valueOf(valor);
+        return valor == null ? null : PapelMembro.deNome(valor);
     }
 
     @TypeConverter

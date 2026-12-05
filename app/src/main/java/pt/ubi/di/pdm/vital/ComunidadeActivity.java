@@ -49,7 +49,7 @@ public class ComunidadeActivity extends AppCompatActivity {
             PapelMembro.NETO,
             PapelMembro.NETA,
             PapelMembro.ENFERMEIRO,
-            PapelMembro.MEDICO,
+            PapelMembro.TERAPEUTA_OCUPACIONAL,
             PapelMembro.CUIDADOR
     };
 
@@ -357,7 +357,12 @@ public class ComunidadeActivity extends AppCompatActivity {
                             Toast.LENGTH_SHORT).show();
                 });
 
-        if (editar) {
+        // Quem está a usar o telemóvel não se pode remover a si próprio: a sessão
+        // ficava a apontar para um membro que já não existe e as mensagens que
+        // escrevesse a seguir deixavam de ser gravadas, sem qualquer aviso.
+        boolean ehOProprio = editar
+                && existente.getId() == new SessionManager(this).getMembroId();
+        if (editar && !ehOProprio) {
             builder.setNeutralButton("Remover", (d, w) -> confirmarRemocaoMembro(existente));
         }
 
@@ -365,9 +370,17 @@ public class ComunidadeActivity extends AppCompatActivity {
     }
 
     private void confirmarRemocaoMembro(Membro membro) {
+        // Apagar um membro apaga em cascata o que ele escreveu (chave estrangeira
+        // com CASCADE): é preciso dizê-lo antes, não depois.
+        String aviso = "Tem a certeza de que quer remover " + membro.getNome()
+                + " da rede de apoio?\n\nAs mensagens do chat, notas e dúvidas escritas por "
+                + membro.getNome() + " também serão apagadas deste telemóvel.";
+        if (membro.getOrdemEmergencia() > 0) {
+            aviso += "\n\nDeixará também de ser contacto de emergência.";
+        }
         new AlertDialog.Builder(this)
                 .setTitle("Remover membro")
-                .setMessage("Tem a certeza de que quer remover " + membro.getNome() + " da rede de apoio?")
+                .setMessage(aviso)
                 .setNegativeButton("Cancelar", null)
                 .setPositiveButton("Remover", (d, w) -> {
                     FotosUtil.apagarFoto(membro.getFotoUri());

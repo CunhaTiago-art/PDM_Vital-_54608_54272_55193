@@ -57,6 +57,11 @@ public class DashboardViewModel extends AndroidViewModel {
         repositorio.obterContactoPrincipal(resultado);
     }
 
+    /** Põe em dia tomas falhadas, tomas dos próximos dias e alarmes (ao voltar ao ecrã). */
+    public void atualizarEstados() {
+        repositorio.atualizarEstados();
+    }
+
     /** Botão "ADIAR 10 MINUTOS" do ecrã de alarme. */
     public void adiar(long registoId, int minutos) {
         repositorio.adiarToma(registoId, minutos);
