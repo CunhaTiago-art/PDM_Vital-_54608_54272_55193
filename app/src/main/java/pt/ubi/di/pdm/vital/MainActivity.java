@@ -6,6 +6,8 @@ import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.TypedValue;
 import android.view.HapticFeedbackConstants;
 import android.view.View;
@@ -44,9 +46,34 @@ import pt.ubi.di.pdm.vital.ui.dashboard.TomasHojeAdapter;
  */
 public class MainActivity extends AppCompatActivity {
 
+    /** De quanto em quanto tempo o botão e a lista são recalculados com a hora atual. */
+    private static final long INTERVALO_RELOGIO_MS = 30_000L;
+
     private DashboardViewModel modelo;
     private TomaDeHoje proxima;
     private boolean modoCuidador;
+
+    private TomasHojeAdapter adaptador;
+    private MaterialButton btnJaTomei;
+    /** Dia que o ecrã está a mostrar; a lista "Hoje" foi pedida para este dia. */
+    private LocalDate diaDoEcra;
+
+    /**
+     * "Ainda não são horas", "Em breve" e "Por confirmar" dependem da hora atual,
+     * não da base de dados. Sem este relógio, quem deixasse a app aberta às 7h00
+     * para a toma das 8h00 continuava a ver o botão desativado às 7h45.
+     */
+    private final Handler relogio = new Handler(Looper.getMainLooper());
+    private final Runnable tique = new Runnable() {
+        @Override
+        public void run() {
+            if (proxima != null) {
+                atualizarBotao(btnJaTomei, proxima);
+            }
+            adaptador.notifyDataSetChanged();
+            relogio.postDelayed(this, INTERVALO_RELOGIO_MS);
+        }
+    };
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -60,16 +87,17 @@ public class MainActivity extends AppCompatActivity {
         TextView tvHora = findViewById(R.id.tvHoraToma);
         TextView tvNome = findViewById(R.id.tvNomeRemedio);
         TextView tvInstrucao = findViewById(R.id.tvInstrucaoRemedio);
-        MaterialButton btnJaTomei = findViewById(R.id.btnJaTomeiDashboard);
+        btnJaTomei = findViewById(R.id.btnJaTomeiDashboard);
         View cardProxima = findViewById(R.id.cardProximaToma);
         RecyclerView rvHoje = findViewById(R.id.rvTomasHoje);
 
+        diaDoEcra = LocalDate.now();
         tvData.setText(dataDeHoje());
         configurarModoPerfil();
         pedirPermissaoNotificacoes();
 
         // ---------- Lista "Hoje" ----------
-        TomasHojeAdapter adaptador = new TomasHojeAdapter(this::perguntarSeConfirma);
+        adaptador = new TomasHojeAdapter(this::perguntarSeConfirma);
         rvHoje.setLayoutManager(new LinearLayoutManager(this));
         rvHoje.setAdapter(adaptador);
         modelo.getTomasDeHoje().observe(this, adaptador::submeter);
@@ -140,6 +168,27 @@ public class MainActivity extends AppCompatActivity {
             startActivity(new Intent(this, AlertaAlarmeActivity.class));
             return true;
         });
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        // Passou a meia-noite com a app aberta: a lista "Hoje" ainda é a de ontem.
+        if (!LocalDate.now().equals(diaDoEcra)) {
+            recreate();
+            return;
+        }
+        // Tomas que passaram a tolerância ficam "Não tomado", gera os dias seguintes
+        // e reagenda o alarme. Até aqui isto só acontecia quando a app arrancava.
+        modelo.atualizarEstados();
+        relogio.removeCallbacks(tique);
+        relogio.post(tique);
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        relogio.removeCallbacks(tique);
     }
 
     /**

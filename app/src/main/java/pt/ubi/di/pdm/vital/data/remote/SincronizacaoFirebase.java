@@ -488,7 +488,7 @@ public class SincronizacaoFirebase {
             return PapelMembro.CUIDADOR;
         }
         try {
-            return PapelMembro.valueOf(valor);
+            return PapelMembro.deNome(valor);
         } catch (IllegalArgumentException e) {
             return PapelMembro.CUIDADOR;
         }

@@ -8,8 +8,15 @@ public enum PapelMembro {
     NETO("Neto"),
     NETA("Neta"),
     ENFERMEIRO("Enfermeiro"),
-    MEDICO("Médico"),
+    TERAPEUTA_OCUPACIONAL("Terapeuta ocupacional"),
     CUIDADOR("Cuidador");
+
+    /**
+     * Nome antigo de TERAPEUTA_OCUPACIONAL. Membros gravados (no telemóvel ou no
+     * Firestore) antes da troca de "Médico" por "Terapeuta ocupacional" ainda
+     * trazem este valor e são lidos como terapeuta ocupacional.
+     */
+    private static final String NOME_ANTIGO_MEDICO = "MEDICO";
 
     private final String etiqueta;
 
@@ -20,5 +27,16 @@ public enum PapelMembro {
     /** Texto a mostrar na interface (ex.: chips da Comunidade). */
     public String getEtiqueta() {
         return etiqueta;
+    }
+
+    /**
+     * Converte o nome guardado no papel, aceitando o nome antigo "MEDICO".
+     * Lança IllegalArgumentException para um nome desconhecido, como valueOf.
+     */
+    public static PapelMembro deNome(String nome) {
+        if (NOME_ANTIGO_MEDICO.equals(nome)) {
+            return TERAPEUTA_OCUPACIONAL;
+        }
+        return valueOf(nome);
     }
 }

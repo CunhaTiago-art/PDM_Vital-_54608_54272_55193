@@ -34,6 +34,7 @@ import pt.ubi.di.pdm.vital.util.DiasSemana;
 import pt.ubi.di.pdm.vital.util.EnquadramentoEcra;
 import pt.ubi.di.pdm.vital.util.FotosUtil;
 import pt.ubi.di.pdm.vital.util.SeletorHoraDialog;
+import pt.ubi.di.pdm.vital.util.TextoMedicamento;
 
 /**
  * Formulário de medicamento, usado para criar e para editar.
@@ -191,31 +192,9 @@ public class AdicionarRemedioActivity extends AppCompatActivity {
         tvQuantidade.setText(formatarQuantidade(quantidade));
     }
 
+    /** Mantido por compatibilidade; a lógica está em {@link TextoMedicamento}. */
     public static String formatarQuantidade(double valor) {
-        int inteiros = (int) Math.floor(valor + 1e-6);
-        int quartos = (int) Math.round((valor - inteiros) * 4);
-
-        if (quartos == 4) {
-            inteiros++;
-            quartos = 0;
-        }
-
-        if (inteiros == 0) {
-            switch (quartos) {
-                case 1: return "Um quarto de comprimido";
-                case 2: return "Meio comprimido";
-                case 3: return "Três quartos de comprimido";
-                default: return "Meio comprimido";
-            }
-        }
-
-        String base = inteiros + (inteiros == 1 ? " comprimido" : " comprimidos");
-        switch (quartos) {
-            case 1: return base + " e ¼";
-            case 2: return base + " e meio";
-            case 3: return base + " e ¾";
-            default: return base;
-        }
+        return TextoMedicamento.formatarQuantidade(valor);
     }
 
     private void escolherHora() {
@@ -288,6 +267,7 @@ public class AdicionarRemedioActivity extends AppCompatActivity {
         }
 
         Medicamento med = medicamentoExistente != null ? medicamentoExistente : new Medicamento();
+        String fotoAntiga = med.getFotoUri();
         med.setId(medicamentoId);
         separarNomeEDosagem(med, nome);
         med.setQuantidadePorToma(quantidade);
@@ -296,6 +276,10 @@ public class AdicionarRemedioActivity extends AppCompatActivity {
         med.setAtivo(true);
 
         modelo.guardar(med, new ArrayList<>(minutos));
+        // A foto foi trocada ou removida: o ficheiro antigo já não é usado por ninguém.
+        if (fotoAntiga != null && !fotoAntiga.equals(fotoUriAtual)) {
+            FotosUtil.apagarFoto(fotoAntiga);
+        }
         Toast.makeText(this, "Medicamento guardado.", Toast.LENGTH_SHORT).show();
         finish();
     }
@@ -349,25 +333,12 @@ public class AdicionarRemedioActivity extends AppCompatActivity {
 
     /**
      * O campo é único ("Metformina 500 mg") mas a base de dados guarda o nome
-     * e a dosagem em colunas separadas, para poder procurar por nome sem
-     * apanhar a dosagem pelo meio. A última palavra com um número passa a
-     * dosagem; o resto é o nome.
+     * e a dosagem em colunas separadas. A regra está em {@link TextoMedicamento}.
      */
     private void separarNomeEDosagem(Medicamento med, String texto) {
-        int corte = -1;
-        for (int i = 0; i < texto.length(); i++) {
-            if (Character.isDigit(texto.charAt(i))) {
-                corte = i;
-                break;
-            }
-        }
-        if (corte > 0) {
-            med.setNome(texto.substring(0, corte).trim());
-            med.setDosagem(texto.substring(corte).trim());
-        } else {
-            med.setNome(texto);
-            med.setDosagem(null);
-        }
+        String[] partes = TextoMedicamento.separarNomeEDosagem(texto);
+        med.setNome(partes[0]);
+        med.setDosagem(partes[1]);
     }
 
     /** Converte um dia do calendário no índice usado pelos sete interruptores. */
