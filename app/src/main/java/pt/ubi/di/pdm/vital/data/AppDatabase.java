@@ -49,7 +49,7 @@ import pt.ubi.di.pdm.vital.data.model.Resposta;
                 Resposta.class,
                 Nota.class
         },
-        version = 3,
+        version = 4,
         exportSchema = false)
 @TypeConverters({Converters.class})
 public abstract class AppDatabase extends RoomDatabase {
@@ -138,6 +138,21 @@ public abstract class AppDatabase extends RoomDatabase {
         }
     };
 
+    /**
+     * v3 -> v4: o papel MEDICO passou a chamar-se TERAPEUTA.
+     *
+     * Os enums são guardados pelo nome da constante, e não pela etiqueta que
+     * aparece no ecrã. Renomear a constante sem tocar nos dados deixaria linhas
+     * com 'MEDICO' que o conversor já não saberia ler. Ao contrário das
+     * migrações anteriores, esta não altera a estrutura: transforma os dados.
+     */
+    static final Migration MIGRATION_3_4 = new Migration(3, 4) {
+        @Override
+        public void migrate(@NonNull SupportSQLiteDatabase db) {
+            db.execSQL("UPDATE `membros` SET `papel` = 'TERAPEUTA' WHERE `papel` = 'MEDICO'");
+        }
+    };
+
     /** Executor partilhado por toda a app para as escritas fora da thread principal. */
     public static final ExecutorService EXECUTOR = Executors.newSingleThreadExecutor();
 
@@ -151,7 +166,7 @@ public abstract class AppDatabase extends RoomDatabase {
                                     context.getApplicationContext(),
                                     AppDatabase.class,
                                     NOME_BD)
-                            .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                             .addCallback(SEED)
                             .build();
                 }

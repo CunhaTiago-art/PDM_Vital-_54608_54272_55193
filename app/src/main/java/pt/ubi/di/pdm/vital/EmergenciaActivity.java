@@ -51,7 +51,7 @@ public class EmergenciaActivity extends AppCompatActivity {
             PapelMembro.NETO,
             PapelMembro.NETA,
             PapelMembro.ENFERMEIRO,
-            PapelMembro.MEDICO,
+            PapelMembro.TERAPEUTA,
             PapelMembro.CUIDADOR
     };
 

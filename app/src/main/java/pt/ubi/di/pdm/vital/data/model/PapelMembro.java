@@ -8,7 +8,7 @@ public enum PapelMembro {
     NETO("Neto"),
     NETA("Neta"),
     ENFERMEIRO("Enfermeiro"),
-    MEDICO("Médico"),
+    TERAPEUTA("Terapeuta ocupacional"),
     CUIDADOR("Cuidador");
 
     private final String etiqueta;
