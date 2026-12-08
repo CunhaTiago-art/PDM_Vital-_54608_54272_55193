@@ -1,6 +1,11 @@
 package pt.ubi.di.pdm.vital;
 
+import android.app.Activity;
 import android.app.Application;
+import android.os.Bundle;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import pt.ubi.di.pdm.vital.alarmes.AgendadorAlarmes;
 import pt.ubi.di.pdm.vital.alarmes.NotificacoesConsulta;
@@ -26,6 +31,9 @@ public class VitalApp extends Application {
     private SincronizacaoFirebase sincronizacao;
     private SessionManager sessao;
 
+    private int activityReferences = 0;
+    private boolean isActivityChangingConfigurations = false;
+
     @Override
     public void onCreate() {
         super.onCreate();
@@ -46,7 +54,30 @@ public class VitalApp extends Application {
 
         sincronizacao = new SincronizacaoFirebase(this);
         VitalRepository.setSincronizador(sincronizacao::enviarPendentes);
-        sincronizacao.iniciar();
+
+        // Otimização de bateria: a sincronização (Firebase) só escuta enquanto a app está em primeiro plano
+        registerActivityLifecycleCallbacks(new ActivityLifecycleCallbacks() {
+            @Override
+            public void onActivityStarted(@NonNull Activity activity) {
+                if (++activityReferences == 1 && !isActivityChangingConfigurations) {
+                    sincronizacao.iniciar();
+                }
+            }
+
+            @Override
+            public void onActivityStopped(@NonNull Activity activity) {
+                isActivityChangingConfigurations = activity.isChangingConfigurations();
+                if (--activityReferences == 0 && !isActivityChangingConfigurations) {
+                    sincronizacao.parar();
+                }
+            }
+
+            @Override public void onActivityCreated(@NonNull Activity activity, @Nullable Bundle savedInstanceState) {}
+            @Override public void onActivityResumed(@NonNull Activity activity) {}
+            @Override public void onActivityPaused(@NonNull Activity activity) {}
+            @Override public void onActivitySaveInstanceState(@NonNull Activity activity, @NonNull Bundle outState) {}
+            @Override public void onActivityDestroyed(@NonNull Activity activity) {}
+        });
     }
 
     /** Repositório partilhado, para as activities não criarem um por cada ecrã. */
