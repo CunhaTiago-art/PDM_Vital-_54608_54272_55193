@@ -8,6 +8,7 @@ import android.widget.EditText;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
 
@@ -19,6 +20,8 @@ import pt.ubi.di.pdm.vital.util.EnquadramentoEcra;
 public class EntradaActivity extends AppCompatActivity {
 
     public static final String EXTRA_TROCAR_PERFIL = "trocar_perfil";
+
+    private static final String ESTADO_PERFIL = "perfil";
 
     private String perfilSelecionado = "Idoso";
 
@@ -105,6 +108,15 @@ public class EntradaActivity extends AppCompatActivity {
             btnMostrarCamposConfig.setVisibility(View.GONE);
         });
 
+        // Rodar o ecrã recria a activity. O perfil escolhido é um campo Java e
+        // mexe em três views ao mesmo tempo, por isso repete-se o próprio toque
+        // em vez de reconstruir o estado à mão - assim a regra vive num só
+        // sitio. "Idoso" é o arranque por omissão e não precisa de nada.
+        if (savedInstanceState != null
+                && "Cuidador".equals(savedInstanceState.getString(ESTADO_PERFIL))) {
+            btnCuidador.performClick();
+        }
+
         // ---------- Gerar código de família em 1 toque ----------
         btnGerarCodigo.setOnClickListener(v -> {
             String novoCodigo = SessionManager.gerarCodigoFamilia();
@@ -141,6 +153,12 @@ public class EntradaActivity extends AppCompatActivity {
             startActivity(new Intent(this, MainActivity.class));
             finish();
         });
+    }
+
+    @Override
+    protected void onSaveInstanceState(@NonNull Bundle estado) {
+        super.onSaveInstanceState(estado);
+        estado.putString(ESTADO_PERFIL, perfilSelecionado);
     }
 
     private void atualizarEstadoBotoes(MaterialButton ativo, MaterialButton inativo,

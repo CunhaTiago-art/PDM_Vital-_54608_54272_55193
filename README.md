@@ -33,6 +33,26 @@ calculadas a partir do dia em que se instala.
 A app é *offline-first*: escreve sempre primeiro no Room e sincroniza depois.
 Sem rede nada falha — fica pendente e sobe no arranque seguinte.
 
+### Backup automático
+
+"Só no telemóvel" obriga a desligar o backup automático do Android, que por
+omissão copia as bases de dados da aplicação para a conta Google do utilizador.
+As regras estão em `res/xml/`:
+
+- `data_extraction_rules.xml` (Android 12+) — o `vital.db` está excluído do
+  `<cloud-backup>` mas não do `<device-transfer>`: numa migração direta de
+  telemóvel para telemóvel o historial acompanha o utente, sem passar por
+  servidor nenhum.
+- `backup_rules.xml` (Android 10–11) — não existe essa separação, por isso o
+  `vital.db` fica excluído do backup todo.
+
+Os ficheiros `-wal`, `-shm` e `-journal` do SQLite são excluídos também,
+porque podem conter escritas que ainda não chegaram ao `.db`.
+
+Se algum dia a base de dados mudar de nome (`AppDatabase.NOME_BD`), estes dois
+ficheiros têm de mudar ao mesmo tempo — senão o backup volta a apanhá-la em
+silêncio.
+
 ---
 
 ## Como ligar um ecrã à base de dados

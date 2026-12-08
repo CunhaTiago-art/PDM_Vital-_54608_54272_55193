@@ -15,6 +15,7 @@ import android.widget.Toast;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AlertDialog;
+import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
 import androidx.lifecycle.ViewModelProvider;
@@ -59,6 +60,9 @@ public class EmergenciaActivity extends AppCompatActivity {
     private Membro membroPrincipal;
     private Membro membroSegundo;
     private Membro membroEmEdicao;
+    /** Chave do caminho da foto da camara, para nao ficar orfa ao rodar o ecra. */
+    private static final String ESTADO_FICHEIRO_CAMARA = "ficheiroCamara";
+
     private File ficheiroFotoCamara;
 
     private String numeroPrincipal;
@@ -89,10 +93,22 @@ public class EmergenciaActivity extends AppCompatActivity {
             });
 
     @Override
+    protected void onSaveInstanceState(@NonNull Bundle estado) {
+        super.onSaveInstanceState(estado);
+        estado.putString(ESTADO_FICHEIRO_CAMARA,
+                ficheiroFotoCamara == null ? null : ficheiroFotoCamara.getAbsolutePath());
+    }
+
+    @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_emergencia);
         EnquadramentoEcra.aplicar(this);
+
+        if (savedInstanceState != null) {
+            String caminhoCamara = savedInstanceState.getString(ESTADO_FICHEIRO_CAMARA);
+            ficheiroFotoCamara = caminhoCamara == null ? null : new File(caminhoCamara);
+        }
 
         modelo = new ViewModelProvider(this).get(EmergenciaViewModel.class);
 

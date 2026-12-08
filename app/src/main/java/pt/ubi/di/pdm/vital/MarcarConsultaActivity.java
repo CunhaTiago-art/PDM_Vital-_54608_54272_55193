@@ -6,6 +6,7 @@ import android.os.Bundle;
 import android.widget.EditText;
 import android.widget.Toast;
 
+import androidx.annotation.NonNull;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
@@ -37,6 +38,16 @@ public class MarcarConsultaActivity extends AppCompatActivity {
 
     /** Texto do botao que abre a rede de apoio toda. */
     private static final String ETIQUETA_OUTRO = "Outro\u2026";
+
+    // Chaves do estado guardado quando o ecra e recriado (rodar o telemovel).
+    private static final String ESTADO_DATA = "data";
+    private static final String ESTADO_HORA = "hora";
+    private static final String ESTADO_LEMBRETE = "lembrete";
+    private static final String ESTADO_ACOMPANHANTE = "acompanhante";
+    private static final String ESTADO_BOTAO = "botaoAcompanhante";
+    private static final String ESTADO_ETIQUETA_OUTRO = "etiquetaOutro";
+    /** Valor no Bundle para "ninguem escolhido", porque o Bundle nao guarda null. */
+    private static final long SEM_ACOMPANHANTE = -1L;
 
     private ConsultasViewModel modelo;
 
@@ -76,6 +87,29 @@ public class MarcarConsultaActivity extends AppCompatActivity {
         btn1Hora = findViewById(R.id.btnLembrete1Hora);
         btn1Dia = findViewById(R.id.btnLembrete1Dia);
         btn1Semana = findViewById(R.id.btnLembrete1Semana);
+
+        // ---------- Rodar o ecrã não pode perder o formulário ----------
+        // Ao rodar, o Android destrói e recria a activity. A especialidade e o
+        // local são EditText com id e voltam sozinhos; a data, a hora, o
+        // acompanhante e o lembrete são campos Java, e sem isto voltavam aos
+        // valores de arranque. Restaura-se antes de desenhar, para o que
+        // aparece no ecrã nunca discordar do que vai ser gravado.
+        if (savedInstanceState != null) {
+            dataEscolhida = LocalDate.ofEpochDay(savedInstanceState.getLong(
+                    ESTADO_DATA, dataEscolhida.toEpochDay()));
+            horaEscolhida = LocalTime.ofSecondOfDay(savedInstanceState.getInt(
+                    ESTADO_HORA, horaEscolhida.toSecondOfDay()));
+            lembreteMinutos = savedInstanceState.getInt(ESTADO_LEMBRETE, lembreteMinutos);
+
+            long guardado = savedInstanceState.getLong(ESTADO_ACOMPANHANTE, SEM_ACOMPANHANTE);
+            acompanhanteId = guardado == SEM_ACOMPANHANTE ? null : guardado;
+            botaoAcompanhante = botaoPorId(savedInstanceState.getInt(ESTADO_BOTAO, 0));
+
+            String etiqueta = savedInstanceState.getString(ESTADO_ETIQUETA_OUTRO);
+            if (etiqueta != null) {
+                btnOutro.setText(etiqueta);
+            }
+        }
 
         // ---------- Data e hora com seletores do sistema ----------
         // Os campos não aceitam escrita: evita datas inválidas e é mais fácil
@@ -131,6 +165,36 @@ public class MarcarConsultaActivity extends AppCompatActivity {
 
         findViewById(R.id.btnGuardarConsulta).setOnClickListener(v ->
                 guardar(etEspecialidade, etLocal));
+    }
+
+    @Override
+    protected void onSaveInstanceState(@NonNull Bundle estado) {
+        super.onSaveInstanceState(estado);
+        estado.putLong(ESTADO_DATA, dataEscolhida.toEpochDay());
+        estado.putInt(ESTADO_HORA, horaEscolhida.toSecondOfDay());
+        estado.putInt(ESTADO_LEMBRETE, lembreteMinutos);
+        estado.putLong(ESTADO_ACOMPANHANTE,
+                acompanhanteId == null ? SEM_ACOMPANHANTE : acompanhanteId);
+        estado.putInt(ESTADO_BOTAO,
+                botaoAcompanhante == null ? 0 : botaoAcompanhante.getId());
+        estado.putString(ESTADO_ETIQUETA_OUTRO, btnOutro.getText().toString());
+    }
+
+    /** O Bundle guarda o id da view, nao a referência; isto traduz de volta. */
+    private MaterialButton botaoPorId(int id) {
+        if (id == R.id.btnAcompFilha) {
+            return btnFilha;
+        }
+        if (id == R.id.btnAcompNeto) {
+            return btnNeto;
+        }
+        if (id == R.id.btnAcompEnfermeiro) {
+            return btnEnfermeiro;
+        }
+        if (id == R.id.btnAcompOutro) {
+            return btnOutro;
+        }
+        return null;
     }
 
     private void guardar(EditText etEspecialidade, EditText etLocal) {

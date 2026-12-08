@@ -1,13 +1,15 @@
-<?xml version="1.0" encoding="utf-8"?><!--
-   Sample backup rules file; uncomment and customize as necessary.
-   See https://developer.android.com/guide/topics/data/autobackup
-   for details.
-   Note: This file is ignored for devices older than API 31
-   See https://developer.android.com/about/versions/12/backup-restore
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Regras de backup para Android 10 e 11 (API 29-30).
+
+    Aqui não existe a separação entre backup na nuvem e transferência direta
+    que o Android 12 trouxe (ver data_extraction_rules.xml), por isso a base
+    de dados clínica fica excluída do backup, sem exceção. As preferências
+    continuam a ser copiadas.
 -->
 <full-backup-content>
-    <!--
-   <include domain="sharedpref" path="."/>
-   <exclude domain="sharedpref" path="device.xml"/>
--->
+    <exclude domain="database" path="vital.db" />
+    <exclude domain="database" path="vital.db-wal" />
+    <exclude domain="database" path="vital.db-shm" />
+    <exclude domain="database" path="vital.db-journal" />
 </full-backup-content>
