@@ -2,6 +2,7 @@
 <androidx.constraintlayout.widget.ConstraintLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/white"
@@ -134,7 +135,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="2dp"
-                            android:text="[Nome]"
+                            tools:text="[Nome]"
                             android:textColor="@color/vital_navy"
                             android:textSize="24sp"
                             android:textStyle="bold" />
@@ -144,7 +145,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="2dp"
-                            android:text="9XX XXX XXX"
+                            tools:text="9XX XXX XXX"
                             android:textColor="@color/vital_gray"
                             android:textSize="18sp" />
                     </LinearLayout>
@@ -245,7 +246,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="4dp"
-                            android:text="[Nome]"
+                            tools:text="[Nome]"
                             android:textColor="@color/vital_navy"
                             android:textSize="22sp"
                             android:textStyle="bold" />
@@ -255,7 +256,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="2dp"
-                            android:text="9XX XXX XXX"
+                            tools:text="9XX XXX XXX"
                             android:textColor="@color/vital_gray"
                             android:textSize="17sp" />
                     </LinearLayout>

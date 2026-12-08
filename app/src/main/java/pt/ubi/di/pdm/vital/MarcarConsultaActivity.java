@@ -6,6 +6,7 @@ import android.os.Bundle;
 import android.widget.EditText;
 import android.widget.Toast;
 
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
 import androidx.lifecycle.ViewModelProvider;
@@ -15,6 +16,8 @@ import com.google.android.material.button.MaterialButton;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.util.ArrayList;
+import java.util.List;
 
 import pt.ubi.di.pdm.vital.data.model.Consulta;
 import pt.ubi.di.pdm.vital.data.model.EstadoConsulta;
@@ -32,17 +35,23 @@ public class MarcarConsultaActivity extends AppCompatActivity {
     private static final int LEMBRETE_DIA = 1440;
     private static final int LEMBRETE_SEMANA = 10080;
 
+    /** Texto do botao que abre a rede de apoio toda. */
+    private static final String ETIQUETA_OUTRO = "Outro\u2026";
+
     private ConsultasViewModel modelo;
 
     private LocalDate dataEscolhida = LocalDate.now().plusDays(1);
     private LocalTime horaEscolhida = LocalTime.of(10, 0);
 
     private Long acompanhanteId;
+    /** Botao que esta marcado, ou null se ainda ninguem foi escolhido. */
+    private MaterialButton botaoAcompanhante;
     private int lembreteMinutos = LEMBRETE_DIA;
 
     private MaterialButton btnFilha;
     private MaterialButton btnNeto;
     private MaterialButton btnEnfermeiro;
+    private MaterialButton btnOutro;
     private MaterialButton btn1Hora;
     private MaterialButton btn1Dia;
     private MaterialButton btn1Semana;
@@ -63,6 +72,7 @@ public class MarcarConsultaActivity extends AppCompatActivity {
         btnFilha = findViewById(R.id.btnAcompFilha);
         btnNeto = findViewById(R.id.btnAcompNeto);
         btnEnfermeiro = findViewById(R.id.btnAcompEnfermeiro);
+        btnOutro = findViewById(R.id.btnAcompOutro);
         btn1Hora = findViewById(R.id.btnLembrete1Hora);
         btn1Dia = findViewById(R.id.btnLembrete1Dia);
         btn1Semana = findViewById(R.id.btnLembrete1Semana);
@@ -98,13 +108,18 @@ public class MarcarConsultaActivity extends AppCompatActivity {
 
         // ---------- Quem acompanha ----------
         // Os botões do wireframe são papéis, não pessoas. Aqui procura-se na
-        // rede de apoio quem tem esse papel e guarda-se o id dessa pessoa.
+        // rede de apoio quem tem esse papel e guarda-se o id dessa pessoa. Os
+        // papéis sem botão próprio (Filho, Neta, Terapeuta ocupacional,
+        // Cuidador) chegam-se pelo "Outro…", que abre a rede toda.
         modelo.getRede().observe(this, rede -> {
-            btnFilha.setOnClickListener(v -> escolherAcompanhante(rede, PapelMembro.FILHA, btnFilha));
-            btnNeto.setOnClickListener(v -> escolherAcompanhante(rede, PapelMembro.NETO, btnNeto));
+            btnFilha.setOnClickListener(v -> escolherPorPapel(rede, PapelMembro.FILHA, btnFilha));
+            btnNeto.setOnClickListener(v -> escolherPorPapel(rede, PapelMembro.NETO, btnNeto));
             btnEnfermeiro.setOnClickListener(v ->
-                    escolherAcompanhante(rede, PapelMembro.ENFERMEIRO, btnEnfermeiro));
+                    escolherPorPapel(rede, PapelMembro.ENFERMEIRO, btnEnfermeiro));
+            btnOutro.setOnClickListener(v -> escolherDaRede(rede));
         });
+        // Nenhum acompanhante escolhido ainda: nenhum botão pintado.
+        pintarAcompanhantes();
 
         // ---------- Lembrete ----------
         btn1Hora.setOnClickListener(v -> escolherLembrete(LEMBRETE_HORA));
@@ -145,27 +160,95 @@ public class MarcarConsultaActivity extends AppCompatActivity {
         finish();
     }
 
-    private void escolherAcompanhante(java.util.List<Membro> rede, PapelMembro papel,
-                                      MaterialButton botao) {
-        Long encontrado = null;
+    /** Botões de papel: procura na rede a primeira pessoa com esse papel. */
+    private void escolherPorPapel(List<Membro> rede, PapelMembro papel,
+                                  MaterialButton botao) {
+        if (botao == botaoAcompanhante) {
+            // Segundo toque no mesmo botão desmarca, senão uma escolha errada
+            // só se corrigia a sair do ecrã.
+            selecionar(null, null);
+            return;
+        }
+        Membro encontrado = null;
         if (rede != null) {
             for (Membro membro : rede) {
                 if (membro.getPapel() == papel) {
-                    encontrado = membro.getId();
+                    encontrado = membro;
                     break;
                 }
             }
         }
         if (encontrado == null) {
             Toast.makeText(this,
-                    "Ainda não há ninguém com esse papel na rede de apoio.",
+                    "Ninguém com o papel \"" + papel.getEtiqueta()
+                            + "\" na rede de apoio. Use \"" + ETIQUETA_OUTRO + "\".",
                     Toast.LENGTH_LONG).show();
             return;
         }
-        acompanhanteId = encontrado;
-        pintar(btnFilha, botao == btnFilha);
-        pintar(btnNeto, botao == btnNeto);
-        pintar(btnEnfermeiro, botao == btnEnfermeiro);
+        selecionar(encontrado.getId(), botao);
+    }
+
+    /**
+     * "Outro…": lista a rede de apoio toda, para os papéis que não têm botão
+     * no wireframe. O idoso fica de fora, porque não se acompanha a si mesmo.
+     */
+    private void escolherDaRede(List<Membro> rede) {
+        List<Membro> candidatos = new ArrayList<>();
+        if (rede != null) {
+            for (Membro membro : rede) {
+                if (membro.getPapel() != PapelMembro.IDOSO) {
+                    candidatos.add(membro);
+                }
+            }
+        }
+        if (candidatos.isEmpty()) {
+            Toast.makeText(this,
+                    "A rede de apoio está vazia. Adicione pessoas no ecrã Comunidade.",
+                    Toast.LENGTH_LONG).show();
+            return;
+        }
+
+        List<String> opcoes = new ArrayList<>();
+        for (Membro membro : candidatos) {
+            opcoes.add(membro.getPapel() == null
+                    ? membro.getNome()
+                    : membro.getNome() + " · " + membro.getPapel().getEtiqueta());
+        }
+        if (botaoAcompanhante == btnOutro) {
+            opcoes.add("Ninguém acompanha");
+        }
+
+        new AlertDialog.Builder(this)
+                .setTitle("Quem acompanha?")
+                .setItems(opcoes.toArray(new String[0]), (d, qual) -> {
+                    if (qual >= candidatos.size()) {
+                        btnOutro.setText(ETIQUETA_OUTRO);
+                        selecionar(null, null);
+                        return;
+                    }
+                    Membro escolhido = candidatos.get(qual);
+                    btnOutro.setText(escolhido.getNome());
+                    selecionar(escolhido.getId(), btnOutro);
+                })
+                .setNegativeButton("Cancelar", null)
+                .show();
+    }
+
+    /** Guarda a escolha e põe os botões a dizer a verdade sobre ela. */
+    private void selecionar(Long id, MaterialButton botao) {
+        acompanhanteId = id;
+        botaoAcompanhante = botao;
+        if (botao != btnOutro) {
+            btnOutro.setText(ETIQUETA_OUTRO);
+        }
+        pintarAcompanhantes();
+    }
+
+    private void pintarAcompanhantes() {
+        pintar(btnFilha, botaoAcompanhante == btnFilha);
+        pintar(btnNeto, botaoAcompanhante == btnNeto);
+        pintar(btnEnfermeiro, botaoAcompanhante == btnEnfermeiro);
+        pintar(btnOutro, botaoAcompanhante == btnOutro);
     }
 
     private void escolherLembrete(int minutos) {

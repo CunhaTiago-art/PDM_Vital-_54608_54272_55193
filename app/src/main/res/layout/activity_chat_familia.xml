@@ -48,7 +48,7 @@
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_marginTop="2dp"
-        android:text="Filha, Neto, Enfermeiro e [Idoso]"
+        tools:text="Filha, Neto, Enfermeiro e [Idoso]"
         android:textColor="@color/vital_gray"
         android:textSize="16sp"
         app:layout_constraintEnd_toEndOf="parent"

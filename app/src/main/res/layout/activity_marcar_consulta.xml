@@ -107,7 +107,7 @@
                         android:background="@drawable/bg_input_outline"
                         android:clickable="true"
                         android:focusable="false"
-                        android:hint="27/11/2026"
+                        android:hint="dd/mm/aaaa"
                         android:minHeight="54dp"
                         android:paddingHorizontal="14dp"
                         android:textColor="@color/vital_navy"
@@ -189,20 +189,22 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnAcompFilha"
+                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
                     android:layout_width="wrap_content"
                     android:insetTop="0dp"
                     android:insetBottom="0dp"
                     android:layout_height="wrap_content"
                     android:minHeight="52dp"
                     android:layout_marginEnd="10dp"
-                    android:backgroundTint="@color/vital_green"
-                    android:paddingHorizontal="18dp"
-                    android:text="✓  Filha"
+                    android:paddingHorizontal="20dp"
+                    android:text="Filha"
                     android:textAllCaps="false"
-                    android:textColor="@color/white"
+                    android:textColor="@color/vital_navy"
                     android:textSize="18sp"
                     android:textStyle="bold"
-                    app:cornerRadius="12dp" />
+                    app:cornerRadius="12dp"
+                    app:strokeColor="@color/vital_navy"
+                    app:strokeWidth="2dp" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnAcompNeto"
@@ -223,24 +225,53 @@
                     app:strokeWidth="2dp" />
             </LinearLayout>
 
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btnAcompEnfermeiro"
-                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                android:layout_width="wrap_content"
-                android:insetTop="0dp"
-                android:insetBottom="0dp"
+            <LinearLayout
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:minHeight="52dp"
                 android:layout_marginTop="6dp"
-                android:paddingHorizontal="20dp"
-                android:text="Enfermeiro"
-                android:textAllCaps="false"
-                android:textColor="@color/vital_navy"
-                android:textSize="18sp"
-                android:textStyle="bold"
-                app:cornerRadius="12dp"
-                app:strokeColor="@color/vital_navy"
-                app:strokeWidth="2dp" />
+                android:orientation="horizontal">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnAcompEnfermeiro"
+                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                    android:layout_width="wrap_content"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:layout_height="wrap_content"
+                    android:minHeight="52dp"
+                    android:layout_marginEnd="10dp"
+                    android:paddingHorizontal="20dp"
+                    android:text="Enfermeiro"
+                    android:textAllCaps="false"
+                    android:textColor="@color/vital_navy"
+                    android:textSize="18sp"
+                    android:textStyle="bold"
+                    app:cornerRadius="12dp"
+                    app:strokeColor="@color/vital_navy"
+                    app:strokeWidth="2dp" />
+
+                <!-- Para os papeis sem botao proprio: Filho, Neta, Terapeuta
+                     ocupacional, Cuidador. Abre a rede de apoio toda. -->
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnAcompOutro"
+                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:layout_height="wrap_content"
+                    android:minHeight="52dp"
+                    android:maxLines="1"
+                    android:paddingHorizontal="20dp"
+                    android:text="Outro…"
+                    android:textAllCaps="false"
+                    android:textColor="@color/vital_navy"
+                    android:textSize="18sp"
+                    android:textStyle="bold"
+                    app:cornerRadius="12dp"
+                    app:strokeColor="@color/vital_navy"
+                    app:strokeWidth="2dp" />
+            </LinearLayout>
 
             <!-- Lembrete -->
             <TextView
