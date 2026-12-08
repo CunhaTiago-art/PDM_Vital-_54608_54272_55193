@@ -135,7 +135,9 @@ public class EmergenciaActivity extends AppCompatActivity {
                         ivFotoPrincipal, tvFotoPrincipal, membroPrincipal.getFotoUri());
             } else {
                 tvNomePrincipal.setText("Sem contacto principal");
-                tvNumeroPrincipal.setText("Toque para adicionar");
+                tvNumeroPrincipal.setText(modoCuidador
+                        ? "Toque para adicionar"
+                        : "Peça ao seu cuidador para configurar");
                 numeroPrincipal = null;
                 btnLigarPrincipal.setVisibility(View.GONE);
                 FotosUtil.mostrarFotoOuPlaceholder(ivFotoPrincipal, tvFotoPrincipal, null);
@@ -150,65 +152,84 @@ public class EmergenciaActivity extends AppCompatActivity {
                         ivFotoSegundo, tvFotoSegundo, membroSegundo.getFotoUri());
             } else {
                 tvNomeSegundo.setText("Sem segundo contacto");
-                tvNumeroSegundo.setText("Toque para adicionar");
+                tvNumeroSegundo.setText(modoCuidador
+                        ? "Toque para adicionar"
+                        : "Peça ao seu cuidador para configurar");
                 numeroSegundo = null;
                 btnLigarSecundario.setVisibility(View.GONE);
                 FotosUtil.mostrarFotoOuPlaceholder(ivFotoSegundo, tvFotoSegundo, null);
             }
         });
 
+        // No Modo Idoso este ecrã só serve para ligar. Configurar contactos é
+        // tarefa do cuidador: mexer aqui por engano deixaria o idoso sem forma
+        // de pedir ajuda, que é o contrário do que o ecrã existe para fazer.
         View cardContactoPrincipal = findViewById(R.id.cardContactoPrincipal);
         cardContactoPrincipal.setOnClickListener(v -> {
-            if (modoCuidador || membroPrincipal == null) {
+            if (modoCuidador) {
                 mostrarDialogoContacto(membroPrincipal, 1);
-            } else {
+            } else if (membroPrincipal != null) {
                 ligar(numeroPrincipal);
+            } else {
+                avisarQueFaltaContacto();
             }
-        });
-        cardContactoPrincipal.setOnLongClickListener(v -> {
-            if (membroPrincipal != null) {
-                mostrarDialogoContacto(membroPrincipal, 1);
-                return true;
-            }
-            return false;
         });
 
         View cardSegundoContacto = findViewById(R.id.cardSegundoContacto);
         cardSegundoContacto.setOnClickListener(v -> {
-            if (modoCuidador || membroSegundo == null) {
+            if (modoCuidador) {
                 mostrarDialogoContacto(membroSegundo, 2);
-            } else {
+            } else if (membroSegundo != null) {
                 ligar(numeroSegundo);
+            } else {
+                avisarQueFaltaContacto();
             }
         });
-        cardSegundoContacto.setOnLongClickListener(v -> {
-            if (membroSegundo != null) {
+
+        if (modoCuidador) {
+            cardContactoPrincipal.setOnLongClickListener(v -> {
+                mostrarDialogoContacto(membroPrincipal, 1);
+                return true;
+            });
+            cardSegundoContacto.setOnLongClickListener(v -> {
                 mostrarDialogoContacto(membroSegundo, 2);
                 return true;
-            }
-            return false;
-        });
+            });
 
-        findViewById(R.id.cardFotoContactoPrincipal).setOnClickListener(v -> {
-            if (membroPrincipal != null) {
-                mostrarDialogoFoto(membroPrincipal);
-            } else {
-                mostrarDialogoContacto(null, 1);
-            }
-        });
+            findViewById(R.id.cardFotoContactoPrincipal).setOnClickListener(v -> {
+                if (membroPrincipal != null) {
+                    mostrarDialogoFoto(membroPrincipal);
+                } else {
+                    mostrarDialogoContacto(null, 1);
+                }
+            });
 
-        findViewById(R.id.cardFotoSegundoContacto).setOnClickListener(v -> {
-            if (membroSegundo != null) {
-                mostrarDialogoFoto(membroSegundo);
-            } else {
-                mostrarDialogoContacto(null, 2);
-            }
-        });
+            findViewById(R.id.cardFotoSegundoContacto).setOnClickListener(v -> {
+                if (membroSegundo != null) {
+                    mostrarDialogoFoto(membroSegundo);
+                } else {
+                    mostrarDialogoContacto(null, 2);
+                }
+            });
+        } else {
+            // Tocar na foto faz o mesmo que tocar no cartão: liga.
+            findViewById(R.id.cardFotoContactoPrincipal).setOnClickListener(
+                    v -> cardContactoPrincipal.performClick());
+            findViewById(R.id.cardFotoSegundoContacto).setOnClickListener(
+                    v -> cardSegundoContacto.performClick());
+        }
 
         btnLigarPrincipal.setOnClickListener(v -> ligar(numeroPrincipal));
         btnLigarSecundario.setOnClickListener(v -> ligar(numeroSegundo));
         btnLigar112.setOnClickListener(v -> ligar("112"));
         findViewById(R.id.btnVoltarEmergencia).setOnClickListener(v -> finish());
+    }
+
+    /** O idoso não configura contactos: é avisado de quem o pode fazer. */
+    private void avisarQueFaltaContacto() {
+        Toast.makeText(this,
+                "Este contacto ainda não está configurado. Peça ao seu cuidador.",
+                Toast.LENGTH_LONG).show();
     }
 
     private void mostrarDialogoFoto(Membro membro) {

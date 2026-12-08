@@ -183,19 +183,12 @@ public class MainActivity extends AppCompatActivity {
 
         MaterialCardView cardBarra = findViewById(R.id.cardBarraPerfil);
         TextView tvModoPerfil = findViewById(R.id.tvModoPerfil);
-        MaterialButton btnTrocar = findViewById(R.id.btnTrocarPerfil);
         ImageButton btnDefinicoes = findViewById(R.id.btnDefinicoes);
         View layoutAtalhosCuidador = findViewById(R.id.layoutAtalhosCuidador);
         MaterialCardView cardProxima = findViewById(R.id.cardProximaToma);
         TextView tvEtiqueta = findViewById(R.id.tvEtiquetaProximaToma);
         MaterialButton btnJaTomei = findViewById(R.id.btnJaTomeiDashboard);
 
-        btnTrocar.setOnClickListener(v -> {
-            Intent intent = new Intent(this, EntradaActivity.class);
-            intent.putExtra(EntradaActivity.EXTRA_TROCAR_PERFIL, true);
-            startActivity(intent);
-            finish();
-        });
 
         btnDefinicoes.setOnClickListener(v ->
                 startActivity(new Intent(this, DefinicoesActivity.class)));
@@ -207,7 +200,6 @@ public class MainActivity extends AppCompatActivity {
             cardBarra.setCardBackgroundColor(navy);
             tvModoPerfil.setTextColor(branco);
             tvModoPerfil.setText("Modo Cuidador · " + nome);
-            btnTrocar.setTextColor(branco);
             btnDefinicoes.setImageTintList(ColorStateList.valueOf(branco));
 
             layoutAtalhosCuidador.setVisibility(View.VISIBLE);

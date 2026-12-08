@@ -93,20 +93,6 @@
                 android:textSize="16sp"
                 android:textStyle="bold" />
 
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btnTrocarPerfil"
-                style="@style/Widget.MaterialComponents.Button.TextButton"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:insetTop="0dp"
-                android:insetBottom="0dp"
-                android:minHeight="40dp"
-                android:paddingHorizontal="8dp"
-                android:text="Trocar"
-                android:textAllCaps="false"
-                android:textColor="@color/vital_green"
-                android:textSize="15sp"
-                android:textStyle="bold" />
 
             <ImageButton
                 android:id="@+id/btnDefinicoes"

@@ -20,11 +20,6 @@ public class EntradaActivity extends AppCompatActivity {
 
     public static final String EXTRA_TROCAR_PERFIL = "trocar_perfil";
 
-    private static final String DESC_IDOSO =
-            "Sem palavra-passe e sem precisar de escrever. A conta fica sempre ligada com alertas grandes e botão SOS.";
-    private static final String DESC_CUIDADOR =
-            "Acompanhe o historial, marque consultas, registe tomas e fale com a família no chat.";
-
     private String perfilSelecionado = "Idoso";
 
     @Override
@@ -52,7 +47,6 @@ public class EntradaActivity extends AppCompatActivity {
 
         MaterialButton btnIdoso = findViewById(R.id.btnPerfilIdoso);
         MaterialButton btnCuidador = findViewById(R.id.btnPerfilCuidador);
-        TextView tvDescricaoPerfil = findViewById(R.id.tvDescricaoPerfil);
         MaterialButton btnMostrarCamposConfig = findViewById(R.id.btnMostrarCamposConfig);
         View layoutCamposConfiguracao = findViewById(R.id.layoutCamposConfiguracao);
         EditText etNome = findViewById(R.id.etNomeUtilizador);
@@ -88,7 +82,6 @@ public class EntradaActivity extends AppCompatActivity {
         }
 
         // ---------- Estado inicial (Idoso por defeito: 0 escrita) ----------
-        tvDescricaoPerfil.setText(DESC_IDOSO);
         layoutCamposConfiguracao.setVisibility(View.GONE);
         btnMostrarCamposConfig.setVisibility(View.VISIBLE);
 
@@ -101,7 +94,6 @@ public class EntradaActivity extends AppCompatActivity {
         btnIdoso.setOnClickListener(v -> {
             perfilSelecionado = "Idoso";
             atualizarEstadoBotoes(btnIdoso, btnCuidador, "✓  Idoso", "Cuidador");
-            tvDescricaoPerfil.setText(DESC_IDOSO);
             layoutCamposConfiguracao.setVisibility(View.GONE);
             btnMostrarCamposConfig.setVisibility(View.VISIBLE);
         });
@@ -109,7 +101,6 @@ public class EntradaActivity extends AppCompatActivity {
         btnCuidador.setOnClickListener(v -> {
             perfilSelecionado = "Cuidador";
             atualizarEstadoBotoes(btnCuidador, btnIdoso, "✓  Cuidador", "Idoso");
-            tvDescricaoPerfil.setText(DESC_CUIDADOR);
             layoutCamposConfiguracao.setVisibility(View.VISIBLE);
             btnMostrarCamposConfig.setVisibility(View.GONE);
         });

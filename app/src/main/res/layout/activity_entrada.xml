@@ -168,25 +168,6 @@
                     app:strokeWidth="2dp" />
             </LinearLayout>
 
-            <!-- Cartão dinâmico de contexto (Idoso vs. Cuidador) -->
-            <com.google.android.material.card.MaterialCardView
-                android:id="@+id/cardDescricaoPerfil"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                app:cardBackgroundColor="#F5F7FA"
-                app:cardCornerRadius="12dp"
-                app:cardElevation="0dp">
-
-                <TextView
-                    android:id="@+id/tvDescricaoPerfil"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:padding="12dp"
-                    android:text="Sem palavra-passe e sem precisar de escrever. A conta fica sempre ligada com alertas grandes e botão SOS."
-                    android:textColor="@color/vital_navy"
-                    android:textSize="16sp" />
-            </com.google.android.material.card.MaterialCardView>
 
             <!-- Botão discreto para expandir configuração opcional no Modo Idoso -->
             <com.google.android.material.button.MaterialButton
