@@ -12,12 +12,12 @@ import androidx.recyclerview.widget.RecyclerView;
 import java.util.ArrayList;
 import java.util.List;
 
-import pt.ubi.di.pdm.vital.AdicionarRemedioActivity;
 import pt.ubi.di.pdm.vital.R;
 import pt.ubi.di.pdm.vital.data.model.Horario;
 import pt.ubi.di.pdm.vital.data.model.Medicamento;
 import pt.ubi.di.pdm.vital.data.model.MedicamentoComHorarios;
 import pt.ubi.di.pdm.vital.util.DataUtil;
+import pt.ubi.di.pdm.vital.util.Doses;
 import pt.ubi.di.pdm.vital.util.DiasSemana;
 import pt.ubi.di.pdm.vital.util.FotosUtil;
 
@@ -63,7 +63,7 @@ public class MedicamentosAdapter
                 ? med.getNome()
                 : med.getNome() + " " + dosagem);
 
-        String dose = AdicionarRemedioActivity.formatarQuantidade(med.getQuantidadePorToma());
+        String dose = Doses.formatarQuantidade(med.getQuantidadePorToma());
         holder.dose.setText(dose + " · " + DiasSemana.descrever(med.getDiasSemana()));
 
         holder.horas.setText(descreverHorarios(item));

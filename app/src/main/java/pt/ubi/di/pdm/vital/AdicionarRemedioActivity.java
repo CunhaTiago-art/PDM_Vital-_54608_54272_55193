@@ -31,6 +31,7 @@ import pt.ubi.di.pdm.vital.data.model.MedicamentoComHorarios;
 import pt.ubi.di.pdm.vital.ui.caixa.CaixaViewModel;
 import pt.ubi.di.pdm.vital.util.DataUtil;
 import pt.ubi.di.pdm.vital.util.DiasSemana;
+import pt.ubi.di.pdm.vital.util.Doses;
 import pt.ubi.di.pdm.vital.util.EnquadramentoEcra;
 import pt.ubi.di.pdm.vital.util.FotosUtil;
 import pt.ubi.di.pdm.vital.util.SeletorHoraDialog;
@@ -188,34 +189,7 @@ public class AdicionarRemedioActivity extends AppCompatActivity {
     }
 
     private void mostrarQuantidade() {
-        tvQuantidade.setText(formatarQuantidade(quantidade));
-    }
-
-    public static String formatarQuantidade(double valor) {
-        int inteiros = (int) Math.floor(valor + 1e-6);
-        int quartos = (int) Math.round((valor - inteiros) * 4);
-
-        if (quartos == 4) {
-            inteiros++;
-            quartos = 0;
-        }
-
-        if (inteiros == 0) {
-            switch (quartos) {
-                case 1: return "Um quarto de comprimido";
-                case 2: return "Meio comprimido";
-                case 3: return "Três quartos de comprimido";
-                default: return "Meio comprimido";
-            }
-        }
-
-        String base = inteiros + (inteiros == 1 ? " comprimido" : " comprimidos");
-        switch (quartos) {
-            case 1: return base + " e ¼";
-            case 2: return base + " e meio";
-            case 3: return base + " e ¾";
-            default: return base;
-        }
+        tvQuantidade.setText(Doses.formatarQuantidade(quantidade));
     }
 
     private void escolherHora() {

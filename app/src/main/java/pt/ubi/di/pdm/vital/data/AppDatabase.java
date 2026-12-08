@@ -152,7 +152,6 @@ public abstract class AppDatabase extends RoomDatabase {
                                     AppDatabase.class,
                                     NOME_BD)
                             .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
-                            .fallbackToDestructiveMigration()
                             .addCallback(SEED)
                             .build();
                 }
