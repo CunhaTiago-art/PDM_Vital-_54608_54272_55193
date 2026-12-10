@@ -285,7 +285,12 @@ public class SincronizacaoFirebase {
                 return;
             }
             String uidAutor = doc.getString("autorUid");
-            if (uidAutor == null) {
+            // Igual ao chat: quem foi removido do grupo nao volta a entrar pela
+            // porta das duvidas. Sem isto o garantirMembro() abaixo recriava a
+            // linha do membro, o ouvinte dos removidos apagava-a outra vez, e as
+            // duvidas e respostas ficavam a aparecer e a desaparecer a cada
+            // arranque -- levando com elas as respostas que os outros deram.
+            if (uidAutor == null || sessao.isUidBloqueadoChat(uidAutor)) {
                 return;
             }
             long autorId = repositorio.garantirMembro(uidAutor,
@@ -347,7 +352,8 @@ public class SincronizacaoFirebase {
             }
             String uidAutor = doc.getString("autorUid");
             String duvidaRemota = doc.getString("duvidaRemotaId");
-            if (uidAutor == null || duvidaRemota == null) {
+            if (uidAutor == null || duvidaRemota == null
+                    || sessao.isUidBloqueadoChat(uidAutor)) {
                 return;
             }
             Duvida duvida = comunidadeDao.obterDuvidaPorIdRemoto(duvidaRemota);
