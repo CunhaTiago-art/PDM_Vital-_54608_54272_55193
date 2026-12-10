@@ -16,55 +16,37 @@ import pt.ubi.di.pdm.vital.data.VitalRepository;
 import pt.ubi.di.pdm.vital.data.model.CategoriaDuvida;
 import pt.ubi.di.pdm.vital.data.model.DuvidaResumo;
 
-/** Liga o ecrã de Ajuda à base de dados (filtro e pesquisa aplicados no SQL). */
+/** Liga o ecrã de Ajuda à base de dados (pesquisa aplicada no SQL). */
 public class DuvidasViewModel extends AndroidViewModel {
 
     private final VitalRepository repositorio;
     private final SessionManager sessao;
-
-    private final MutableLiveData<CategoriaDuvida> categoria = new MutableLiveData<>(null);
     private final MutableLiveData<String> pesquisa = new MutableLiveData<>("");
-    private final MutableLiveData<Integer> gatilho = new MutableLiveData<>(0);
-
     private final LiveData<List<DuvidaResumo>> duvidas;
 
     public DuvidasViewModel(@NonNull Application aplicacao) {
         super(aplicacao);
         repositorio = VitalApp.obterRepositorio(aplicacao);
         sessao = repositorio.getSessao();
-
-        // O gatilho junta as duas fontes: qualquer alteração passa por ele.
-        duvidas = Transformations.switchMap(gatilho,
-                ignorado -> repositorio.observarDuvidas(categoria.getValue(), pesquisa.getValue()));
+        duvidas = Transformations.switchMap(pesquisa,
+                termo -> repositorio.observarDuvidas(null, termo));
     }
 
     public LiveData<List<DuvidaResumo>> getDuvidas() {
         return duvidas;
     }
 
-    public CategoriaDuvida getCategoria() {
-        return categoria.getValue();
-    }
-
-    public void filtrarPorCategoria(CategoriaDuvida nova) {
-        categoria.setValue(nova);
-        recarregar();
-    }
-
     public void pesquisar(String texto) {
-        pesquisa.setValue(texto == null ? "" : texto);
-        recarregar();
+        String limpo = texto == null ? "" : texto;
+        if (!limpo.equals(pesquisa.getValue())) {
+            pesquisa.setValue(limpo);
+        }
     }
 
-    private void recarregar() {
-        Integer actual = gatilho.getValue();
-        gatilho.setValue(actual == null ? 1 : actual + 1);
-    }
-
-    public void criarDuvida(String titulo, CategoriaDuvida categoriaNova) {
+    public void criarDuvida(String titulo) {
         long autor = sessao.getMembroId();
         if (autor != 0 && titulo != null && !titulo.trim().isEmpty()) {
-            repositorio.criarDuvida(autor, titulo.trim(), null, categoriaNova);
+            repositorio.criarDuvida(autor, titulo.trim(), null, CategoriaDuvida.OUTRO);
         }
     }
 
