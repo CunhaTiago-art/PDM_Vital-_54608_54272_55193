@@ -61,7 +61,6 @@ public class MarcarConsultaActivity extends AppCompatActivity {
 
     private MaterialButton btnFilha;
     private MaterialButton btnNeto;
-    private MaterialButton btnEnfermeiro;
     private MaterialButton btnOutro;
     private MaterialButton btn1Hora;
     private MaterialButton btn1Dia;
@@ -82,18 +81,11 @@ public class MarcarConsultaActivity extends AppCompatActivity {
 
         btnFilha = findViewById(R.id.btnAcompFilha);
         btnNeto = findViewById(R.id.btnAcompNeto);
-        btnEnfermeiro = findViewById(R.id.btnAcompEnfermeiro);
         btnOutro = findViewById(R.id.btnAcompOutro);
         btn1Hora = findViewById(R.id.btnLembrete1Hora);
         btn1Dia = findViewById(R.id.btnLembrete1Dia);
         btn1Semana = findViewById(R.id.btnLembrete1Semana);
 
-        // ---------- Rodar o ecrã não pode perder o formulário ----------
-        // Ao rodar, o Android destrói e recria a activity. A especialidade e o
-        // local são EditText com id e voltam sozinhos; a data, a hora, o
-        // acompanhante e o lembrete são campos Java, e sem isto voltavam aos
-        // valores de arranque. Restaura-se antes de desenhar, para o que
-        // aparece no ecrã nunca discordar do que vai ser gravado.
         if (savedInstanceState != null) {
             dataEscolhida = LocalDate.ofEpochDay(savedInstanceState.getLong(
                     ESTADO_DATA, dataEscolhida.toEpochDay()));
@@ -111,9 +103,6 @@ public class MarcarConsultaActivity extends AppCompatActivity {
             }
         }
 
-        // ---------- Data e hora com seletores do sistema ----------
-        // Os campos não aceitam escrita: evita datas inválidas e é mais fácil
-        // para quem tem dificuldade em escrever no teclado.
         etData.setFocusable(false);
         etHora.setFocusable(false);
         mostrarData(etData);
@@ -141,15 +130,12 @@ public class MarcarConsultaActivity extends AppCompatActivity {
                         }));
 
         // ---------- Quem acompanha ----------
-        // Os botões do wireframe são papéis, não pessoas. Aqui procura-se na
-        // rede de apoio quem tem esse papel e guarda-se o id dessa pessoa. Os
-        // papéis sem botão próprio (Filho, Neta, Terapeuta ocupacional,
-        // Cuidador) chegam-se pelo "Outro…", que abre a rede toda.
+        // Botões agrupados ("Filha/o" e "Neta/o") e "Outro…" para escolher qualquer membro.
         modelo.getRede().observe(this, rede -> {
-            btnFilha.setOnClickListener(v -> escolherPorPapel(rede, PapelMembro.FILHA, btnFilha));
-            btnNeto.setOnClickListener(v -> escolherPorPapel(rede, PapelMembro.NETO, btnNeto));
-            btnEnfermeiro.setOnClickListener(v ->
-                    escolherPorPapel(rede, PapelMembro.ENFERMEIRO, btnEnfermeiro));
+            btnFilha.setOnClickListener(v -> escolherPorPapeis(
+                    rede, "Filha/o", btnFilha, PapelMembro.FILHA, PapelMembro.FILHO));
+            btnNeto.setOnClickListener(v -> escolherPorPapeis(
+                    rede, "Neta/o", btnNeto, PapelMembro.NETA, PapelMembro.NETO));
             btnOutro.setOnClickListener(v -> escolherDaRede(rede));
         });
         // Nenhum acompanhante escolhido ainda: nenhum botão pintado.
@@ -188,9 +174,6 @@ public class MarcarConsultaActivity extends AppCompatActivity {
         if (id == R.id.btnAcompNeto) {
             return btnNeto;
         }
-        if (id == R.id.btnAcompEnfermeiro) {
-            return btnEnfermeiro;
-        }
         if (id == R.id.btnAcompOutro) {
             return btnOutro;
         }
@@ -224,32 +207,47 @@ public class MarcarConsultaActivity extends AppCompatActivity {
         finish();
     }
 
-    /** Botões de papel: procura na rede a primeira pessoa com esse papel. */
-    private void escolherPorPapel(List<Membro> rede, PapelMembro papel,
-                                  MaterialButton botao) {
+    /** Botões agrupados ("Filha/o", "Neta/o"): seleciona se houver 1, ou abre lista se houver vários. */
+    private void escolherPorPapeis(List<Membro> rede, String etiquetaGrupo,
+                                   MaterialButton botao, PapelMembro... papeis) {
         if (botao == botaoAcompanhante) {
-            // Segundo toque no mesmo botão desmarca, senão uma escolha errada
-            // só se corrigia a sair do ecrã.
             selecionar(null, null);
             return;
         }
-        Membro encontrado = null;
+        List<Membro> encontrados = new ArrayList<>();
         if (rede != null) {
             for (Membro membro : rede) {
-                if (membro.getPapel() == papel) {
-                    encontrado = membro;
-                    break;
+                for (PapelMembro papel : papeis) {
+                    if (membro.getPapel() == papel) {
+                        encontrados.add(membro);
+                        break;
+                    }
                 }
             }
         }
-        if (encontrado == null) {
+        if (encontrados.isEmpty()) {
             Toast.makeText(this,
-                    "Ninguém com o papel \"" + papel.getEtiqueta()
+                    "Ninguém com o papel \"" + etiquetaGrupo
                             + "\" na rede de apoio. Use \"" + ETIQUETA_OUTRO + "\".",
                     Toast.LENGTH_LONG).show();
             return;
         }
-        selecionar(encontrado.getId(), botao);
+        if (encontrados.size() == 1) {
+            selecionar(encontrados.get(0).getId(), botao);
+            return;
+        }
+        String[] opcoes = new String[encontrados.size()];
+        for (int i = 0; i < encontrados.size(); i++) {
+            Membro m = encontrados.get(i);
+            opcoes[i] = m.getPapel() == null
+                    ? m.getNome()
+                    : m.getNome() + " · " + m.getPapel().getEtiqueta();
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Escolher " + etiquetaGrupo)
+                .setItems(opcoes, (d, qual) -> selecionar(encontrados.get(qual).getId(), botao))
+                .setNegativeButton("Cancelar", null)
+                .show();
     }
 
     /**
@@ -311,7 +309,6 @@ public class MarcarConsultaActivity extends AppCompatActivity {
     private void pintarAcompanhantes() {
         pintar(btnFilha, botaoAcompanhante == btnFilha);
         pintar(btnNeto, botaoAcompanhante == btnNeto);
-        pintar(btnEnfermeiro, botaoAcompanhante == btnEnfermeiro);
         pintar(btnOutro, botaoAcompanhante == btnOutro);
     }
 

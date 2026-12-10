@@ -38,6 +38,7 @@ public class HistorialActivity extends AppCompatActivity {
     private MaterialButton btnTudo;
     private MaterialButton btnTomas;
     private MaterialButton btnConsultas;
+    private MaterialButton btnNotas;
     private TextView[] circulos;
     private TextView tvEtiquetaSemana;
     private MaterialButton btnSemanaSeguinte;
@@ -60,6 +61,7 @@ public class HistorialActivity extends AppCompatActivity {
         btnTudo = findViewById(R.id.btnFiltroTudo);
         btnTomas = findViewById(R.id.btnFiltroTomas);
         btnConsultas = findViewById(R.id.btnFiltroConsultas);
+        btnNotas = findViewById(R.id.btnFiltroNotas);
 
         // Segunda a domingo, pela mesma ordem dos círculos no wireframe
         circulos = new TextView[]{
@@ -94,6 +96,7 @@ public class HistorialActivity extends AppCompatActivity {
         btnTudo.setOnClickListener(v -> escolherFiltro(HistorialViewModel.TUDO));
         btnTomas.setOnClickListener(v -> escolherFiltro(HistorialViewModel.TOMAS));
         btnConsultas.setOnClickListener(v -> escolherFiltro(HistorialViewModel.CONSULTAS));
+        btnNotas.setOnClickListener(v -> escolherFiltro(HistorialViewModel.NOTAS));
         pintarFiltros();
 
         findViewById(R.id.btnVoltarHistorial).setOnClickListener(v -> finish());
@@ -167,6 +170,7 @@ public class HistorialActivity extends AppCompatActivity {
         pintar(btnTudo, HistorialViewModel.TUDO.equals(atual));
         pintar(btnTomas, HistorialViewModel.TOMAS.equals(atual));
         pintar(btnConsultas, HistorialViewModel.CONSULTAS.equals(atual));
+        pintar(btnNotas, HistorialViewModel.NOTAS.equals(atual));
     }
 
     private void pintar(MaterialButton botao, boolean ativo) {

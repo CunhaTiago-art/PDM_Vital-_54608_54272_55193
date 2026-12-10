@@ -8,6 +8,7 @@ import androidx.lifecycle.LiveData;
 
 import java.util.List;
 
+import pt.ubi.di.pdm.vital.VitalApp;
 import pt.ubi.di.pdm.vital.data.SessionManager;
 import pt.ubi.di.pdm.vital.data.VitalRepository;
 import pt.ubi.di.pdm.vital.data.model.MensagemComAutor;
@@ -30,7 +31,7 @@ public class ChatViewModel extends AndroidViewModel {
 
     public ChatViewModel(@NonNull Application aplicacao) {
         super(aplicacao);
-        repositorio = new VitalRepository(aplicacao);
+        repositorio = VitalApp.obterRepositorio(aplicacao);
         sessao = repositorio.getSessao();
         mensagens = repositorio.observarConversa();
         rede = repositorio.observarRedeDeApoio();
@@ -55,6 +56,14 @@ public class ChatViewModel extends AndroidViewModel {
 
     public String getCodigoFamilia() {
         return sessao.getCodigoFamilia();
+    }
+
+    public boolean isCuidador() {
+        return !sessao.isIdoso();
+    }
+
+    public void removerDoGrupo(Membro membro) {
+        repositorio.removerDoGrupoChat(membro);
     }
 
     /** Grava a mensagem localmente; a sincronização trata de a enviar se houver rede. */

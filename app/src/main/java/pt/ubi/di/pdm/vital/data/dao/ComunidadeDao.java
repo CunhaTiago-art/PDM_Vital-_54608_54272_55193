@@ -29,11 +29,7 @@ public interface ComunidadeDao {
     @Delete
     void apagarDuvida(Duvida duvida);
 
-    /**
-     * Lista do ecrã "Dúvidas e ajuda", já com o número de respostas de cada uma.
-     * categoria = null devolve todas (chip "Todas");
-     * pesquisa = "" ignora a caixa de pesquisa.
-     */
+    /** Lista do ecrã Ajuda já com o número de respostas (categoria = null mostra todas). */
     @Query("SELECT d.*, COUNT(r.id) AS numRespostas "
             + "FROM duvidas d "
             + "LEFT JOIN respostas r ON r.duvidaId = d.id "

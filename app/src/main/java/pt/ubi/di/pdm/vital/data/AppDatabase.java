@@ -33,8 +33,8 @@ import pt.ubi.di.pdm.vital.data.model.RegistoToma;
 import pt.ubi.di.pdm.vital.data.model.Resposta;
 
 /**
- * Base de dados local da aplicação (SQLite através do Room).
- * Toda a app funciona offline: não há servidor nem ligação à Internet.
+ * Base de dados local da aplicação (SQLite através do Room, arquitetura offline-first).
+ * Os dados clínicos permanecem exclusivamente neste dispositivo.
  */
 @Database(
         entities = {
@@ -49,7 +49,7 @@ import pt.ubi.di.pdm.vital.data.model.Resposta;
                 Resposta.class,
                 Nota.class
         },
-        version = 4,
+        version = 5,
         exportSchema = false)
 @TypeConverters({Converters.class})
 public abstract class AppDatabase extends RoomDatabase {
@@ -153,6 +153,14 @@ public abstract class AppDatabase extends RoomDatabase {
         }
     };
 
+    /** v4 -> v5: breve descrição no cartão de identificação (Idoso e Cuidador). */
+    static final Migration MIGRATION_4_5 = new Migration(4, 5) {
+        @Override
+        public void migrate(@NonNull SupportSQLiteDatabase db) {
+            db.execSQL("ALTER TABLE `membros` ADD COLUMN `descricao` TEXT");
+        }
+    };
+
     /** Executor partilhado por toda a app para as escritas fora da thread principal. */
     public static final ExecutorService EXECUTOR = Executors.newSingleThreadExecutor();
 
@@ -166,7 +174,7 @@ public abstract class AppDatabase extends RoomDatabase {
                                     context.getApplicationContext(),
                                     AppDatabase.class,
                                     NOME_BD)
-                            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                             .addCallback(SEED)
                             .build();
                 }

@@ -19,6 +19,7 @@ import androidx.core.content.ContextCompat;
 import pt.ubi.di.pdm.vital.AlertaAlarmeActivity;
 import pt.ubi.di.pdm.vital.EmergenciaActivity;
 import pt.ubi.di.pdm.vital.R;
+import pt.ubi.di.pdm.vital.data.SessionManager;
 import pt.ubi.di.pdm.vital.data.model.TomaDeHoje;
 import pt.ubi.di.pdm.vital.util.DataUtil;
 
@@ -64,10 +65,10 @@ public final class NotificacoesToma {
     }
 
     public static void mostrar(Context contexto, TomaDeHoje toma) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
-                && ContextCompat.checkSelfPermission(contexto, Manifest.permission.POST_NOTIFICATIONS)
-                != PackageManager.PERMISSION_GRANTED) {
-            return; // sem permissão não há nada a fazer; a toma continua no dashboard
+        SessionManager sessao = new SessionManager(contexto);
+        if (!notificacoesEfetivamenteAtivas(sessao.isNotificacoesAtivas(),
+                temPermissaoNotificacoes(contexto))) {
+            return; // desativadas na app ou sem permissão do sistema; a toma continua no dashboard
         }
 
         long id = toma.registo.getId();
@@ -92,7 +93,6 @@ public final class NotificacoesToma {
                 .setShowWhen(true)
                 .setAutoCancel(true)
                 .setContentIntent(abrirAlarme)
-                .setFullScreenIntent(abrirAlarme, true)
                 .addAction(0, "JÁ TOMEI", acao(contexto, AcaoTomaReceiver.ACAO_TOMEI, id))
                 // Rótulo curto: com três botões, "ADIAR 10 MIN" aparecia cortado.
                 .addAction(0, "ADIAR", acao(contexto, AcaoTomaReceiver.ACAO_ADIAR, id))
@@ -101,6 +101,11 @@ public final class NotificacoesToma {
                         new Intent(contexto, EmergenciaActivity.class)
                                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                         PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
+
+        if (ecraInteiroEfetivamenteAtivo(sessao.isAlarmeEcraInteiroAtivo(),
+                podeUsarEcraInteiro(contexto))) {
+            construtor.setFullScreenIntent(abrirAlarme, true);
+        }
 
         try {
             NotificationManagerCompat.from(contexto).notify((int) id, construtor.build());
@@ -111,6 +116,26 @@ public final class NotificacoesToma {
 
     public static void cancelar(Context contexto, long registoId) {
         NotificationManagerCompat.from(contexto).cancel((int) registoId);
+    }
+
+    /** Verifica se o sistema permite mostrar notificações desta app. */
+    public static boolean temPermissaoNotificacoes(Context contexto) {
+        if (!NotificationManagerCompat.from(contexto).areNotificationsEnabled()) {
+            return false;
+        }
+        return Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU
+                || ContextCompat.checkSelfPermission(contexto, Manifest.permission.POST_NOTIFICATIONS)
+                == PackageManager.PERMISSION_GRANTED;
+    }
+
+    /** Verdadeiro só quando as notificações estão ativas na app e autorizadas pelo Android. */
+    public static boolean notificacoesEfetivamenteAtivas(boolean preferenciaApp, boolean permissaoSistema) {
+        return preferenciaApp && permissaoSistema;
+    }
+
+    /** Verdadeiro só quando o alarme em ecrã inteiro está ativo na app e autorizado pelo Android. */
+    public static boolean ecraInteiroEfetivamenteAtivo(boolean preferenciaApp, boolean permissaoSistema) {
+        return preferenciaApp && permissaoSistema;
     }
 
     /** No Android 14+, abrir o alarme sobre o ecrã bloqueado exige autorização explícita. */

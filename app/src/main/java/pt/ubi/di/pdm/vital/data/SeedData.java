@@ -38,7 +38,6 @@ import pt.ubi.di.pdm.vital.util.DiasSemana;
 public final class SeedData {
 
     private SeedData() {
-        // classe utilitária, não se instancia
     }
 
     public static void popular(AppDatabase bd) {

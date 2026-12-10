@@ -1,20 +1,9 @@
 package pt.ubi.di.pdm.vital.util;
 
-/**
- * Apresentação das doses de medicamento.
- *
- * A quantidade por toma é guardada como número decimal, para suportar meios e
- * quartos de comprimido. Este método transforma esse número em texto legível
- * para uma pessoa idosa: "Meio comprimido" em vez de "0,5".
- *
- * Vive no pacote util e não numa Activity porque é usado também pela camada de
- * dados e pelos adapters das listas. Um modelo de dados não deve depender de um
- * ecrã: se a Activity mudar de nome ou desaparecer, nada disto pode partir.
- */
+/** Formata quantidades decimais (ex.: 0.5 → "Meio comprimido") de forma legível. */
 public final class Doses {
 
     private Doses() {
-        // classe utilitária, não se instancia
     }
 
     public static String formatarQuantidade(double valor) {

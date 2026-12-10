@@ -107,6 +107,17 @@
                         android:textColor="@color/vital_gray"
                         android:textSize="16sp" />
 
+                    <TextView
+                        android:id="@+id/tvAvisoEcraInteiro"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:text="Sem efeito enquanto as notificações estiverem desativadas."
+                        android:textColor="@color/vital_gray"
+                        android:textSize="14sp"
+                        android:textStyle="italic"
+                        android:visibility="gone" />
+
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnAtivarEcraInteiro"
                         android:layout_width="match_parent"
@@ -121,7 +132,6 @@
                         android:textColor="@color/white"
                         android:textSize="18sp"
                         android:textStyle="bold"
-                        android:visibility="gone"
                         app:cornerRadius="12dp" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
@@ -192,7 +202,6 @@
                         android:textColor="@color/white"
                         android:textSize="18sp"
                         android:textStyle="bold"
-                        android:visibility="gone"
                         app:cornerRadius="12dp" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>

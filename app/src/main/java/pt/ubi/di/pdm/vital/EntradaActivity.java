@@ -15,6 +15,7 @@ import androidx.core.content.ContextCompat;
 import com.google.android.material.button.MaterialButton;
 
 import pt.ubi.di.pdm.vital.data.SessionManager;
+import pt.ubi.di.pdm.vital.data.VitalRepository;
 import pt.ubi.di.pdm.vital.util.EnquadramentoEcra;
 
 public class EntradaActivity extends AppCompatActivity {
@@ -23,13 +24,23 @@ public class EntradaActivity extends AppCompatActivity {
 
     private static final String ESTADO_PERFIL = "perfil";
 
+    private SessionManager sessao;
     private String perfilSelecionado = "Idoso";
+    private String nomeIdosoAtual;
+    private String nomeCuidadorAtual;
+
+    private View cardContinuar;
+    private TextView tvCodigoFamiliaLogin;
+    private MaterialButton btnContinuarIdoso;
+    private MaterialButton btnContinuarCuidador;
+    private EditText etNome;
+    private EditText etCodigo;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        SessionManager sessao = new SessionManager(this);
+        sessao = new SessionManager(this);
         boolean trocarPerfil = getIntent().getBooleanExtra(EXTRA_TROCAR_PERFIL, false);
         String nomeGuardado = sessao.getNome();
 
@@ -52,53 +63,68 @@ public class EntradaActivity extends AppCompatActivity {
         MaterialButton btnCuidador = findViewById(R.id.btnPerfilCuidador);
         MaterialButton btnMostrarCamposConfig = findViewById(R.id.btnMostrarCamposConfig);
         View layoutCamposConfiguracao = findViewById(R.id.layoutCamposConfiguracao);
-        EditText etNome = findViewById(R.id.etNomeUtilizador);
-        EditText etCodigo = findViewById(R.id.etCodigoFamilia);
+        etNome = findViewById(R.id.etNomeUtilizador);
+        etCodigo = findViewById(R.id.etCodigoFamilia);
         MaterialButton btnGerarCodigo = findViewById(R.id.btnGerarCodigo);
         MaterialButton btnEntrar = findViewById(R.id.btnEntrarApp);
 
-        View cardContinuar = findViewById(R.id.cardContinuarSessao);
-        TextView tvResumoSessao = findViewById(R.id.tvResumoSessao);
-        MaterialButton btnContinuar = findViewById(R.id.btnContinuarSessao);
+        cardContinuar = findViewById(R.id.cardContinuarSessao);
+        tvCodigoFamiliaLogin = findViewById(R.id.tvCodigoFamiliaLogin);
+        btnContinuarIdoso = findViewById(R.id.btnContinuarSessao);
+        btnContinuarCuidador = findViewById(R.id.btnContinuarCuidador);
 
-        // ---------- Acesso rápido se já existir sessão guardada ----------
-        if (nomeGuardado != null && !nomeGuardado.trim().isEmpty()) {
-            String perfilGuardado = sessao.getPerfil();
-            cardContinuar.setVisibility(View.VISIBLE);
-            tvResumoSessao.setText("Sessão anterior: " + nomeGuardado + " (" + perfilGuardado + ")");
-            btnContinuar.setText("Continuar como " + nomeGuardado + " →");
+        nomeIdosoAtual = sessao.getNomeIdoso();
+        nomeCuidadorAtual = sessao.getNomeCuidador();
 
-            btnContinuar.setOnClickListener(v -> {
-                VitalApp app = (VitalApp) getApplication();
-                app.getRepositorio().prepararSessao(null);
-                if (sessao.temFamilia()) {
-                    app.getSincronizacao().iniciar();
+        // Observa os nomes mais recentes na base de dados (incluindo atualizações feitas na Comunidade ou Firebase)
+        VitalRepository repositorio = ((VitalApp) getApplication()).getRepositorio();
+        repositorio.observarIdoso().observe(this, idoso -> {
+            if (idoso != null && idoso.getNome() != null && !idoso.getNome().trim().isEmpty()) {
+                nomeIdosoAtual = idoso.getNome().trim();
+                sessao.atualizarNomeIdoso(nomeIdosoAtual);
+                atualizarCartaoPerfisGuardados();
+                if ("Idoso".equals(perfilSelecionado) && etNome.getText().toString().trim().isEmpty()) {
+                    etNome.setText(nomeIdosoAtual);
                 }
-                startActivity(new Intent(this, MainActivity.class));
-                finish();
-            });
-
-            // Pré-preenche o código da família se já existir
-            if (sessao.temFamilia()) {
-                etCodigo.setText(sessao.getCodigoFamilia());
             }
+        });
+
+        repositorio.observarCuidador().observe(this, cuidador -> {
+            if (cuidador != null && cuidador.getNome() != null && !cuidador.getNome().trim().isEmpty()) {
+                nomeCuidadorAtual = cuidador.getNome().trim();
+                sessao.atualizarNomeCuidador(nomeCuidadorAtual);
+                atualizarCartaoPerfisGuardados();
+                if ("Cuidador".equals(perfilSelecionado) && etNome.getText().toString().trim().isEmpty()) {
+                    etNome.setText(nomeCuidadorAtual);
+                }
+            }
+        });
+
+        if (sessao.temFamilia()) {
+            etCodigo.setText(sessao.getCodigoFamilia());
         }
+        atualizarCartaoPerfisGuardados();
+
+        btnContinuarIdoso.setOnClickListener(v -> entrarRapido("Idoso", nomeIdosoAtual));
+        btnContinuarCuidador.setOnClickListener(v -> entrarRapido("Cuidador", nomeCuidadorAtual));
 
         // ---------- Estado inicial (Idoso por defeito: 0 escrita) ----------
         layoutCamposConfiguracao.setVisibility(View.GONE);
         btnMostrarCamposConfig.setVisibility(View.VISIBLE);
+        preencherCamposParaPerfil("Idoso");
 
         btnMostrarCamposConfig.setOnClickListener(v -> {
             boolean visivel = layoutCamposConfiguracao.getVisibility() == View.VISIBLE;
             layoutCamposConfiguracao.setVisibility(visivel ? View.GONE : View.VISIBLE);
         });
 
-        // ---------- Seleção de perfil com cartão dinâmico ----------
+        // ---------- Seleção de perfil com pré-preenchimento ----------
         btnIdoso.setOnClickListener(v -> {
             perfilSelecionado = "Idoso";
             atualizarEstadoBotoes(btnIdoso, btnCuidador, "✓  Idoso", "Cuidador");
             layoutCamposConfiguracao.setVisibility(View.GONE);
             btnMostrarCamposConfig.setVisibility(View.VISIBLE);
+            preencherCamposParaPerfil("Idoso");
         });
 
         btnCuidador.setOnClickListener(v -> {
@@ -106,12 +132,12 @@ public class EntradaActivity extends AppCompatActivity {
             atualizarEstadoBotoes(btnCuidador, btnIdoso, "✓  Cuidador", "Idoso");
             layoutCamposConfiguracao.setVisibility(View.VISIBLE);
             btnMostrarCamposConfig.setVisibility(View.GONE);
+            preencherCamposParaPerfil("Cuidador");
         });
 
         // Rodar o ecrã recria a activity. O perfil escolhido é um campo Java e
         // mexe em três views ao mesmo tempo, por isso repete-se o próprio toque
-        // em vez de reconstruir o estado à mão - assim a regra vive num só
-        // sitio. "Idoso" é o arranque por omissão e não precisa de nada.
+        // em vez de reconstruir o estado à mão.
         if (savedInstanceState != null
                 && "Cuidador".equals(savedInstanceState.getString(ESTADO_PERFIL))) {
             btnCuidador.performClick();
@@ -130,29 +156,83 @@ public class EntradaActivity extends AppCompatActivity {
         btnEntrar.setOnClickListener(v -> {
             String nome = etNome.getText().toString().trim();
             if (nome.isEmpty()) {
-                nome = perfilSelecionado;
+                String guardado = "Idoso".equals(perfilSelecionado) ? nomeIdosoAtual : nomeCuidadorAtual;
+                nome = (guardado != null && !guardado.trim().isEmpty()) ? guardado : perfilSelecionado;
             }
-
-            // Se estiver a mudar de utilizador/perfil, limpa a sessão anterior primeiro
-            if (nomeGuardado != null && (!nome.equalsIgnoreCase(nomeGuardado)
-                    || !perfilSelecionado.equalsIgnoreCase(sessao.getPerfil()))) {
-                sessao.terminarSessao();
-            }
-
-            sessao.guardarPerfil(nome, perfilSelecionado);
-
-            VitalApp app = (VitalApp) getApplication();
             String codigo = etCodigo.getText().toString().trim();
-
-            app.getRepositorio().prepararSessao(null);
-
-            if (!codigo.isEmpty()) {
-                app.getSincronizacao().entrarNaFamilia(codigo);
-            }
-
-            startActivity(new Intent(this, MainActivity.class));
-            finish();
+            concluirEntrada(nome, perfilSelecionado, codigo);
         });
+    }
+
+    private void atualizarCartaoPerfisGuardados() {
+        boolean temIdoso = nomeIdosoAtual != null && !nomeIdosoAtual.trim().isEmpty();
+        boolean temCuidador = nomeCuidadorAtual != null && !nomeCuidadorAtual.trim().isEmpty();
+
+        if (!temIdoso && !temCuidador) {
+            cardContinuar.setVisibility(View.GONE);
+            return;
+        }
+
+        cardContinuar.setVisibility(View.VISIBLE);
+        if (sessao.temFamilia()) {
+            tvCodigoFamiliaLogin.setText("Código da família: " + sessao.getCodigoFamilia());
+        } else {
+            tvCodigoFamiliaLogin.setText("Código da família: Não definido");
+        }
+
+        if (temIdoso) {
+            btnContinuarIdoso.setVisibility(View.VISIBLE);
+            btnContinuarIdoso.setText("Entrar como " + nomeIdosoAtual + " (Idoso) →");
+        } else {
+            btnContinuarIdoso.setVisibility(View.GONE);
+        }
+
+        if (temCuidador) {
+            btnContinuarCuidador.setVisibility(View.VISIBLE);
+            btnContinuarCuidador.setText("Entrar como " + nomeCuidadorAtual + " (Cuidador) →");
+        } else {
+            btnContinuarCuidador.setVisibility(View.GONE);
+        }
+    }
+
+    private void preencherCamposParaPerfil(String perfil) {
+        String nomeSugerido = "Idoso".equals(perfil) ? nomeIdosoAtual : nomeCuidadorAtual;
+        etNome.setText(nomeSugerido == null ? "" : nomeSugerido);
+        if (sessao.temFamilia()) {
+            etCodigo.setText(sessao.getCodigoFamilia());
+        }
+    }
+
+    private void entrarRapido(String perfil, String nome) {
+        String nomeFinal = (nome == null || nome.trim().isEmpty()) ? perfil : nome.trim();
+        String codigo = sessao.temFamilia() ? sessao.getCodigoFamilia() : etCodigo.getText().toString().trim();
+        concluirEntrada(nomeFinal, perfil, codigo);
+    }
+
+    private void concluirEntrada(String nome, String perfil, String codigo) {
+        String nomeAnterior = sessao.getNome();
+        if (nomeAnterior != null && (!nome.equalsIgnoreCase(nomeAnterior)
+                || !perfil.equalsIgnoreCase(sessao.getPerfil()))) {
+            sessao.terminarSessao();
+        }
+
+        sessao.guardarPerfil(nome, perfil);
+
+        VitalApp app = (VitalApp) getApplication();
+        app.getRepositorio().prepararSessao(id -> {
+            if (sessao.temFamilia()) {
+                app.getSincronizacao().publicarPerfilFamilia();
+            }
+        });
+
+        if (codigo != null && !codigo.trim().isEmpty()) {
+            app.getSincronizacao().entrarNaFamilia(codigo.trim());
+        } else if (sessao.temFamilia()) {
+            app.getSincronizacao().iniciar();
+        }
+
+        startActivity(new Intent(this, MainActivity.class));
+        finish();
     }
 
     @Override

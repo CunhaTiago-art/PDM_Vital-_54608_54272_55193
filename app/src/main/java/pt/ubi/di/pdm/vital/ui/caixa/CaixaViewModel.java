@@ -8,6 +8,7 @@ import androidx.lifecycle.LiveData;
 
 import java.util.List;
 
+import pt.ubi.di.pdm.vital.VitalApp;
 import pt.ubi.di.pdm.vital.data.VitalRepository;
 import pt.ubi.di.pdm.vital.data.model.Medicamento;
 import pt.ubi.di.pdm.vital.data.model.MedicamentoComHorarios;
@@ -20,7 +21,7 @@ public class CaixaViewModel extends AndroidViewModel {
 
     public CaixaViewModel(@NonNull Application aplicacao) {
         super(aplicacao);
-        repositorio = new VitalRepository(aplicacao);
+        repositorio = VitalApp.obterRepositorio(aplicacao);
         medicamentos = repositorio.observarMedicamentos();
     }
 

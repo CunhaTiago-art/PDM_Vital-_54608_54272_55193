@@ -35,6 +35,16 @@ public interface ChatDao {
     @Query("UPDATE mensagens_chat SET lida = 1 WHERE lida = 0")
     void marcarTudoComoLido();
 
+    @Query("UPDATE mensagens_chat SET lida = 1 WHERE lida = 0 AND autorId <> :idDoProprio")
+    void marcarOutrosComoLidos(long idDoProprio);
+
+    @Query("SELECT m.*, mem.nome AS autorNome, mem.papel AS autorPapel "
+            + "FROM mensagens_chat m "
+            + "INNER JOIN membros mem ON mem.id = m.autorId "
+            + "WHERE m.lida = 0 AND m.autorId <> :idDoProprio "
+            + "ORDER BY m.dataHora DESC LIMIT 1")
+    LiveData<MensagemComAutor> observarUltimaPorLer(long idDoProprio);
+
     @Query("SELECT m.*, mem.nome AS autorNome, mem.papel AS autorPapel "
             + "FROM mensagens_chat m "
             + "INNER JOIN membros mem ON mem.id = m.autorId "

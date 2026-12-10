@@ -10,19 +10,21 @@ import android.widget.ArrayAdapter;
 import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
-import androidx.appcompat.app.AlertDialog;
 import androidx.annotation.NonNull;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
 import androidx.lifecycle.ViewModelProvider;
 
 import com.google.android.material.button.MaterialButton;
+import com.google.android.material.card.MaterialCardView;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -38,35 +40,48 @@ import pt.ubi.di.pdm.vital.util.FotosUtil;
 /**
  * Comunidade: o centro da rede de apoio.
  *
- * Mostra de quem se está a cuidar (com foto e nome editáveis), os membros
- * reais da rede (editáveis ao toque), o botão "+ Convidar" (novo membro ou
- * código da família partilhável) e os contadores das secções.
+ * Mostra o cartão de identificação com relação (ex.: "Carlos a cuidar de Maria Silva"),
+ * breve descrição do perfil (Idoso ou Cuidador) e código da família, os membros da rede
+ * e os atalhos para Historial, Consultas, Chat, Ajuda e Saúde.
  */
 public class ComunidadeActivity extends AppCompatActivity {
 
     private static final PapelMembro[] PAPEIS_REDE = {
             PapelMembro.FILHA,
             PapelMembro.FILHO,
-            PapelMembro.NETO,
             PapelMembro.NETA,
-            PapelMembro.ENFERMEIRO,
+            PapelMembro.NETO,
             PapelMembro.TERAPEUTA,
-            PapelMembro.CUIDADOR
+            PapelMembro.CUIDADOR,
+            PapelMembro.OUTRO
     };
 
     private ComunidadeViewModel modelo;
+    private SessionManager sessao;
+    private boolean modoCuidador;
     private Membro idosoAtual;
-    /** Chave do caminho da foto da camara, para nao ficar orfa ao rodar o ecra. */
+    private Membro cuidadorAtual;
+
+    private TextView tvRelacao;
+    private TextView tvNomePrincipal;
+    private TextView tvDescricaoPerfil;
+    private TextView tvResumoSecundario;
+    private TextView tvCodigoFamilia;
+    private ImageView ivFotoPerfil;
+    private View tvFotoPerfil;
+
+    /** Chave do caminho da foto da câmara, para não ficar órfã ao rodar o ecrã. */
     private static final String ESTADO_FICHEIRO_CAMARA = "ficheiroCamara";
 
     private File ficheiroFotoCamara;
 
     private final ActivityResultLauncher<Uri> lancarCamara =
             registerForActivityResult(new ActivityResultContracts.TakePicture(), sucesso -> {
+                Membro alvo = membroFotoAtual();
                 if (Boolean.TRUE.equals(sucesso) && ficheiroFotoCamara != null
-                        && idosoAtual != null
+                        && alvo != null
                         && FotosUtil.comprimirFicheiro(ficheiroFotoCamara)) {
-                    guardarNovaFotoIdoso(ficheiroFotoCamara.getAbsolutePath());
+                    guardarNovaFotoPerfil(alvo, ficheiroFotoCamara.getAbsolutePath());
                 } else if (ficheiroFotoCamara != null && ficheiroFotoCamara.exists()) {
                     FotosUtil.apagarFoto(ficheiroFotoCamara.getAbsolutePath());
                 }
@@ -74,12 +89,13 @@ public class ComunidadeActivity extends AppCompatActivity {
 
     private final ActivityResultLauncher<String> lancarGaleria =
             registerForActivityResult(new ActivityResultContracts.GetContent(), uri -> {
-                if (uri == null || idosoAtual == null) {
+                Membro alvo = membroFotoAtual();
+                if (uri == null || alvo == null) {
                     return;
                 }
-                String caminho = FotosUtil.copiarDaGaleria(this, uri, "idoso");
+                String caminho = FotosUtil.copiarDaGaleria(this, uri, modoCuidador ? "cuidador" : "idoso");
                 if (caminho != null) {
-                    guardarNovaFotoIdoso(caminho);
+                    guardarNovaFotoPerfil(alvo, caminho);
                 } else {
                     Toast.makeText(this, "Não foi possível carregar a foto.", Toast.LENGTH_SHORT).show();
                 }
@@ -103,30 +119,62 @@ public class ComunidadeActivity extends AppCompatActivity {
             ficheiroFotoCamara = caminhoCamara == null ? null : new File(caminhoCamara);
         }
 
+        sessao = new SessionManager(this);
+        modoCuidador = !sessao.isIdoso();
         modelo = new ViewModelProvider(this).get(ComunidadeViewModel.class);
 
-        TextView tvNomeIdoso = findViewById(R.id.tvNomeIdoso);
-        ImageView ivFotoIdoso = findViewById(R.id.ivFotoIdoso);
-        View tvFotoIdoso = findViewById(R.id.tvFotoIdoso);
+        tvRelacao = findViewById(R.id.tvRelacaoComunidade);
+        tvNomePrincipal = findViewById(R.id.tvNomeIdoso);
+        tvDescricaoPerfil = findViewById(R.id.tvDescricaoPerfilComunidade);
+        tvResumoSecundario = findViewById(R.id.tvResumoSecundarioComunidade);
+        tvCodigoFamilia = findViewById(R.id.tvCodigoFamiliaComunidade);
+        ivFotoPerfil = findViewById(R.id.ivFotoIdoso);
+        tvFotoPerfil = findViewById(R.id.tvFotoIdoso);
+
+        TextView tvTituloMembros = findViewById(R.id.tvTituloMembrosComunidade);
         LinearLayout llChipsMembros = findViewById(R.id.llChipsMembros);
+        View btnConvidar = findViewById(R.id.btnConvidarMembro);
+        MaterialCardView cardChat = findViewById(R.id.cardChat);
         TextView tvMensagensNovas = findViewById(R.id.tvMensagensNovas);
+        TextView tvBadgeChat = findViewById(R.id.tvBadgeChat);
         TextView tvResumoConsultas = findViewById(R.id.tvResumoConsultas);
         TextView tvResumoSaude = findViewById(R.id.tvResumoSaude);
 
+        if (!modoCuidador) {
+            tvTituloMembros.setText("Rede de apoio:");
+            btnConvidar.setVisibility(View.GONE);
+        }
+
         modelo.getIdoso().observe(this, idoso -> {
             idosoAtual = idoso;
-            tvNomeIdoso.setText(idoso == null ? "Sem idoso registado" : idoso.getNome());
-            FotosUtil.mostrarFotoOuPlaceholder(
-                    ivFotoIdoso, tvFotoIdoso, idoso == null ? null : idoso.getFotoUri());
+            atualizarCartaoIdentificacao();
+        });
+
+        modelo.getCuidador().observe(this, cuidador -> {
+            cuidadorAtual = cuidador;
+            atualizarCartaoIdentificacao();
         });
 
         modelo.getRede().observe(this, membros -> desenharChipsMembros(llChipsMembros, membros));
 
         modelo.getMensagensPorLer().observe(this, porLer -> {
             int n = porLer == null ? 0 : porLer;
-            tvMensagensNovas.setText(n == 0
-                    ? "Sem mensagens novas"
-                    : n + (n == 1 ? " mensagem nova" : " mensagens novas"));
+            int verde = ContextCompat.getColor(this, R.color.vital_green);
+            int vermelho = ContextCompat.getColor(this, R.color.vital_red);
+            int navy = ContextCompat.getColor(this, R.color.vital_navy);
+
+            if (n > 0) {
+                tvMensagensNovas.setText(n == 1 ? "1 mensagem nova" : n + " mensagens novas");
+                tvMensagensNovas.setTextColor(vermelho);
+                tvBadgeChat.setText(String.valueOf(n));
+                tvBadgeChat.setVisibility(View.VISIBLE);
+                cardChat.setStrokeColor(vermelho);
+            } else {
+                tvMensagensNovas.setText("Sem mensagens novas");
+                tvMensagensNovas.setTextColor(verde);
+                tvBadgeChat.setVisibility(View.GONE);
+                cardChat.setStrokeColor(navy);
+            }
         });
 
         modelo.getConsultasFuturas().observe(this, futuras -> {
@@ -141,15 +189,19 @@ public class ComunidadeActivity extends AppCompatActivity {
                         ? "Sem registos"
                         : Math.round(batimento.getValor()) + " bpm · última medição"));
 
-        findViewById(R.id.cardFotoIdoso).setOnClickListener(v -> {
-            if (idosoAtual != null) {
-                mostrarDialogoFotoIdoso();
-            } else {
-                Toast.makeText(this, "Defina primeiro o nome do idoso.", Toast.LENGTH_SHORT).show();
-            }
-        });
-
-        findViewById(R.id.layoutInfoIdoso).setOnClickListener(v -> mostrarDialogoEditarIdoso());
+        if (modoCuidador) {
+            findViewById(R.id.cardFotoIdoso).setOnClickListener(v -> {
+                Membro alvo = membroFotoAtual();
+                if (alvo != null) {
+                    mostrarDialogoFotoPerfil(alvo);
+                } else {
+                    mostrarDialogoEditarIdentificacao();
+                }
+            });
+            findViewById(R.id.layoutInfoIdoso).setOnClickListener(v -> mostrarDialogoEditarIdentificacao());
+            tvCodigoFamilia.setOnClickListener(v -> mostrarDialogoCodigoFamilia());
+            btnConvidar.setOnClickListener(v -> mostrarOpcoesConvidar());
+        }
 
         findViewById(R.id.btnVoltarComunidade).setOnClickListener(v -> finish());
 
@@ -159,7 +211,14 @@ public class ComunidadeActivity extends AppCompatActivity {
         abrir(R.id.cardDuvidas, DuvidasActivity.class);
         abrir(R.id.cardSaude, MetricasActivity.class);
 
-        findViewById(R.id.btnConvidarMembro).setOnClickListener(v -> mostrarOpcoesConvidar());
+        atualizarCartaoIdentificacao();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        modelo.atualizarSessao();
+        atualizarCartaoIdentificacao();
     }
 
     private void abrir(int idDoCartao, Class<?> destino) {
@@ -169,81 +228,217 @@ public class ComunidadeActivity extends AppCompatActivity {
         }
     }
 
-    // ---------- Foto e Nome do Idoso ----------
+    // ---------- Cartão de Identificação (Idoso e Cuidador) ----------
 
-    private void mostrarDialogoFotoIdoso() {
+    private Membro membroFotoAtual() {
+        if (modoCuidador && cuidadorAtual != null) {
+            return cuidadorAtual;
+        }
+        return idosoAtual;
+    }
+
+    private String nomeIdosoEfetivo() {
+        if (idosoAtual != null && idosoAtual.getNome() != null && !idosoAtual.getNome().trim().isEmpty()) {
+            return idosoAtual.getNome().trim();
+        }
+        String guardado = sessao.getNomeIdoso();
+        return (guardado != null && !guardado.trim().isEmpty()) ? guardado.trim() : "Sem idoso registado";
+    }
+
+    private String nomeCuidadorEfetivo() {
+        if (cuidadorAtual != null && cuidadorAtual.getNome() != null && !cuidadorAtual.getNome().trim().isEmpty()) {
+            return cuidadorAtual.getNome().trim();
+        }
+        String guardado = sessao.getNomeCuidador();
+        if (guardado != null && !guardado.trim().isEmpty()) {
+            return guardado.trim();
+        }
+        if (modoCuidador && sessao.getNome() != null && !sessao.getNome().trim().isEmpty()) {
+            return sessao.getNome().trim();
+        }
+        return null;
+    }
+
+    private String descricaoIdosoEfetiva() {
+        if (idosoAtual != null && idosoAtual.getDescricao() != null && !idosoAtual.getDescricao().trim().isEmpty()) {
+            return idosoAtual.getDescricao().trim();
+        }
+        String guardada = sessao.getDescricaoIdoso();
+        return (guardada != null && !guardada.trim().isEmpty()) ? guardada.trim() : null;
+    }
+
+    private String descricaoCuidadorEfetiva() {
+        if (cuidadorAtual != null && cuidadorAtual.getDescricao() != null && !cuidadorAtual.getDescricao().trim().isEmpty()) {
+            return cuidadorAtual.getDescricao().trim();
+        }
+        String guardada = sessao.getDescricaoCuidador();
+        return (guardada != null && !guardada.trim().isEmpty()) ? guardada.trim() : null;
+    }
+
+    private void atualizarCartaoIdentificacao() {
+        String nomeIdoso = nomeIdosoEfetivo();
+        String nomeCuidador = nomeCuidadorEfetivo();
+        String descIdoso = descricaoIdosoEfetiva();
+        String descCuidador = descricaoCuidadorEfetiva();
+
+        String relacao = (nomeCuidador != null && !nomeCuidador.isEmpty())
+                ? nomeCuidador + " a cuidar de " + nomeIdoso
+                : "A cuidar de " + nomeIdoso;
+
+        if (modoCuidador) {
+            tvRelacao.setText(relacao + "  ·  Editar");
+            tvNomePrincipal.setText(nomeCuidador != null ? nomeCuidador : "Cuidador");
+            tvDescricaoPerfil.setText(descCuidador != null
+                    ? descCuidador
+                    : "Toque para adicionar uma breve descrição do cuidador");
+
+            String resumoIdoso = "Idoso: " + nomeIdoso;
+            if (descIdoso != null) {
+                resumoIdoso += " · " + descIdoso;
+            }
+            tvResumoSecundario.setText(resumoIdoso);
+            tvResumoSecundario.setVisibility(View.VISIBLE);
+
+            String foto = cuidadorAtual != null ? cuidadorAtual.getFotoUri()
+                    : (idosoAtual != null ? idosoAtual.getFotoUri() : null);
+            FotosUtil.mostrarFotoOuPlaceholder(ivFotoPerfil, tvFotoPerfil, foto);
+        } else {
+            tvRelacao.setText(relacao);
+            tvNomePrincipal.setText(nomeIdoso);
+            tvDescricaoPerfil.setText(descIdoso != null
+                    ? descIdoso
+                    : "Idoso · Rede de apoio familiar");
+            tvResumoSecundario.setVisibility(View.GONE);
+
+            FotosUtil.mostrarFotoOuPlaceholder(
+                    ivFotoPerfil, tvFotoPerfil, idosoAtual == null ? null : idosoAtual.getFotoUri());
+        }
+
+        if (sessao.temFamilia()) {
+            tvCodigoFamilia.setText("Código da família: " + sessao.getCodigoFamilia());
+        } else {
+            tvCodigoFamilia.setText(modoCuidador
+                    ? "Código da família: Não definido (toque para configurar)"
+                    : "Código da família: Não definido");
+        }
+    }
+
+    private void mostrarDialogoFotoPerfil(Membro alvo) {
         List<String> opcoes = new ArrayList<>();
         opcoes.add("Tirar foto");
         opcoes.add("Escolher da galeria");
-        if (idosoAtual.getFotoUri() != null && !idosoAtual.getFotoUri().trim().isEmpty()) {
+        if (alvo.getFotoUri() != null && !alvo.getFotoUri().trim().isEmpty()) {
             opcoes.add("Remover foto");
         }
 
         new AlertDialog.Builder(this)
-                .setTitle("Foto de " + idosoAtual.getNome())
+                .setTitle("Foto de " + alvo.getNome())
                 .setItems(opcoes.toArray(new String[0]), (d, qual) -> {
                     if (qual == 0) {
-                        ficheiroFotoCamara = FotosUtil.criarFicheiroFoto(this, "idoso");
+                        ficheiroFotoCamara = FotosUtil.criarFicheiroFoto(
+                                this, modoCuidador ? "cuidador" : "idoso");
                         Uri uri = FotosUtil.uriParaFicheiro(this, ficheiroFotoCamara);
                         lancarCamara.launch(uri);
                     } else if (qual == 1) {
                         lancarGaleria.launch("image/*");
                     } else if (qual == 2) {
-                        guardarNovaFotoIdoso(null);
+                        guardarNovaFotoPerfil(alvo, null);
                     }
                 })
                 .setNegativeButton("Cancelar", null)
                 .show();
     }
 
-    private void guardarNovaFotoIdoso(String novoCaminho) {
-        if (idosoAtual == null) {
+    private void guardarNovaFotoPerfil(Membro alvo, String novoCaminho) {
+        if (alvo == null) {
             return;
         }
-        String antiga = idosoAtual.getFotoUri();
-        idosoAtual.setFotoUri(novoCaminho);
-        modelo.guardarMembro(idosoAtual);
+        String antiga = alvo.getFotoUri();
+        alvo.setFotoUri(novoCaminho);
+        modelo.guardarMembro(alvo);
         if (antiga != null && !antiga.equals(novoCaminho)) {
             FotosUtil.apagarFoto(antiga);
         }
     }
 
-    private void mostrarDialogoEditarIdoso() {
+    private void mostrarDialogoEditarIdentificacao() {
         int pad = dp(20);
+        ScrollView scroll = new ScrollView(this);
         LinearLayout container = new LinearLayout(this);
         container.setOrientation(LinearLayout.VERTICAL);
-        container.setPadding(pad, dp(12), pad, 0);
+        container.setPadding(pad, dp(12), pad, dp(4));
+        scroll.addView(container);
 
-        EditText etNome = new EditText(this);
-        etNome.setHint("Nome do idoso");
-        etNome.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
-        etNome.setTextSize(18f);
-        if (idosoAtual != null && idosoAtual.getNome() != null) {
-            etNome.setText(idosoAtual.getNome());
-            etNome.setSelection(etNome.getText().length());
-        }
-        container.addView(etNome);
+        // --- Cuidador ---
+        container.addView(criarEtiqueta("Nome do cuidador"));
+        EditText etNomeCuidador = criarCampo("Ex.: Carlos",
+                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS,
+                nomeCuidadorEfetivo());
+        container.addView(etNomeCuidador);
+
+        container.addView(criarEtiqueta("Breve descrição do cuidador"));
+        EditText etDescCuidador = criarCampo("Ex.: Filho · Cuidador principal",
+                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES | InputType.TYPE_TEXT_FLAG_MULTI_LINE,
+                descricaoCuidadorEfetiva());
+        etDescCuidador.setMaxLines(3);
+        container.addView(etDescCuidador);
+
+        // --- Idoso ---
+        container.addView(criarEtiqueta("Nome do idoso"));
+        String nomeIdoso = (idosoAtual != null && idosoAtual.getNome() != null)
+                ? idosoAtual.getNome() : sessao.getNomeIdoso();
+        EditText etNomeIdoso = criarCampo("Ex.: Maria Silva",
+                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS,
+                nomeIdoso);
+        container.addView(etNomeIdoso);
+
+        container.addView(criarEtiqueta("Breve descrição do idoso"));
+        EditText etDescIdoso = criarCampo("Ex.: Prefere tomar os remédios às refeições",
+                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES | InputType.TYPE_TEXT_FLAG_MULTI_LINE,
+                descricaoIdosoEfetiva());
+        etDescIdoso.setMaxLines(3);
+        container.addView(etDescIdoso);
 
         new AlertDialog.Builder(this)
-                .setTitle("Editar nome do idoso")
-                .setView(container)
+                .setTitle("Editar identificação")
+                .setView(scroll)
                 .setNegativeButton("Cancelar", null)
                 .setPositiveButton("Guardar", (d, w) -> {
-                    String nome = etNome.getText().toString().trim();
-                    if (nome.isEmpty()) {
-                        Toast.makeText(this, "Indique um nome.", Toast.LENGTH_SHORT).show();
+                    String novoNomeIdoso = etNomeIdoso.getText().toString().trim();
+                    String novoNomeCuidador = etNomeCuidador.getText().toString().trim();
+                    if (novoNomeIdoso.isEmpty() || novoNomeCuidador.isEmpty()) {
+                        Toast.makeText(this, "Indique o nome do cuidador e do idoso.", Toast.LENGTH_SHORT).show();
                         return;
                     }
-                    Membro alvo = idosoAtual != null ? idosoAtual : new Membro();
-                    if (idosoAtual == null) {
-                        alvo.setPapel(PapelMembro.IDOSO);
-                        alvo.setPodeVerHistorial(true);
-                    }
-                    alvo.setNome(nome);
-                    modelo.guardarMembro(alvo);
-                    Toast.makeText(this, "Nome atualizado.", Toast.LENGTH_SHORT).show();
+                    String novaDescIdoso = etDescIdoso.getText().toString().trim();
+                    String novaDescCuidador = etDescCuidador.getText().toString().trim();
+
+                    modelo.atualizarPerfisIdentificacao(
+                            novoNomeIdoso, novaDescIdoso, novoNomeCuidador, novaDescCuidador);
+                    Toast.makeText(this, "Identificação atualizada.", Toast.LENGTH_SHORT).show();
                 })
                 .show();
+    }
+
+    private TextView criarEtiqueta(String texto) {
+        TextView tv = new TextView(this);
+        tv.setText(texto);
+        tv.setTextSize(14f);
+        tv.setTextColor(ContextCompat.getColor(this, R.color.vital_gray));
+        tv.setPadding(0, dp(10), 0, dp(2));
+        return tv;
+    }
+
+    private EditText criarCampo(String dica, int inputType, String valorInicial) {
+        EditText et = new EditText(this);
+        et.setHint(dica);
+        et.setInputType(inputType);
+        et.setTextSize(17f);
+        if (valorInicial != null) {
+            et.setText(valorInicial);
+            et.setSelection(et.getText().length());
+        }
+        return et;
     }
 
     // ---------- Membros dinâmicos da rede ----------
@@ -280,8 +475,6 @@ public class ComunidadeActivity extends AppCompatActivity {
             chip.setPadding(padH, padV, padH, padV);
             chip.setMinHeight(dp(44));
             chip.setGravity(android.view.Gravity.CENTER_VERTICAL);
-            chip.setClickable(true);
-            chip.setFocusable(true);
 
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -289,7 +482,11 @@ public class ComunidadeActivity extends AppCompatActivity {
             lp.setMarginEnd(margemFim);
             chip.setLayoutParams(lp);
 
-            chip.setOnClickListener(v -> mostrarDialogoMembro(membro));
+            if (modoCuidador) {
+                chip.setClickable(true);
+                chip.setFocusable(true);
+                chip.setOnClickListener(v -> mostrarDialogoMembro(membro));
+            }
             container.addView(chip);
         }
     }
@@ -320,12 +517,15 @@ public class ComunidadeActivity extends AppCompatActivity {
         container.addView(tvLabelPapel);
 
         List<String> etiquetas = new ArrayList<>();
-        int indiceSelecionado = 0;
+        int indiceSelecionado = PAPEIS_REDE.length - 1;
         for (int i = 0; i < PAPEIS_REDE.length; i++) {
             etiquetas.add(PAPEIS_REDE[i].getEtiqueta());
             if (editar && existente.getPapel() == PAPEIS_REDE[i]) {
                 indiceSelecionado = i;
             }
+        }
+        if (!editar) {
+            indiceSelecionado = 0;
         }
         Spinner spPapel = new Spinner(this);
         ArrayAdapter<String> adapterPapel = new ArrayAdapter<>(
@@ -373,7 +573,8 @@ public class ComunidadeActivity extends AppCompatActivity {
                             Toast.LENGTH_SHORT).show();
                 });
 
-        if (editar) {
+        boolean proprioMembro = editar && existente.getId() == sessao.getMembroId();
+        if (editar && !proprioMembro) {
             builder.setNeutralButton("Remover", (d, w) -> confirmarRemocaoMembro(existente));
         }
 
@@ -383,7 +584,8 @@ public class ComunidadeActivity extends AppCompatActivity {
     private void confirmarRemocaoMembro(Membro membro) {
         new AlertDialog.Builder(this)
                 .setTitle("Remover membro")
-                .setMessage("Tem a certeza de que quer remover " + membro.getNome() + " da rede de apoio?")
+                .setMessage("Tem a certeza de que quer remover " + membro.getNome()
+                        + " da rede de apoio? As mensagens, notas e dúvidas desta pessoa serão apagadas.")
                 .setNegativeButton("Cancelar", null)
                 .setPositiveButton("Remover", (d, w) -> {
                     FotosUtil.apagarFoto(membro.getFotoUri());
@@ -411,7 +613,6 @@ public class ComunidadeActivity extends AppCompatActivity {
     }
 
     private void mostrarDialogoCodigoFamilia() {
-        SessionManager sessao = new SessionManager(this);
         int pad = dp(20);
 
         LinearLayout container = new LinearLayout(this);
@@ -419,7 +620,7 @@ public class ComunidadeActivity extends AppCompatActivity {
         container.setPadding(pad, dp(12), pad, 0);
 
         TextView tvInfo = new TextView(this);
-        tvInfo.setText("Partilhe este código para ligar outros telemóveis ao chat e dúvidas da família.");
+        tvInfo.setText("Partilhe este código para ligar outros telemóveis ao chat, ajuda e identificação da família.");
         tvInfo.setTextColor(ContextCompat.getColor(this, R.color.vital_gray));
         tvInfo.setTextSize(15f);
         container.addView(tvInfo);
@@ -464,6 +665,7 @@ public class ComunidadeActivity extends AppCompatActivity {
                         codigo = SessionManager.gerarCodigoFamilia();
                     }
                     ((VitalApp) getApplication()).getSincronizacao().entrarNaFamilia(codigo);
+                    atualizarCartaoIdentificacao();
                     Intent partilha = new Intent(Intent.ACTION_SEND);
                     partilha.setType("text/plain");
                     partilha.putExtra(Intent.EXTRA_TEXT,
@@ -477,6 +679,7 @@ public class ComunidadeActivity extends AppCompatActivity {
                         return;
                     }
                     ((VitalApp) getApplication()).getSincronizacao().entrarNaFamilia(codigo);
+                    atualizarCartaoIdentificacao();
                     Toast.makeText(this, "Ligado à família " + codigo + ".", Toast.LENGTH_SHORT).show();
                 })
                 .show();

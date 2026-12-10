@@ -29,6 +29,9 @@ public class ChatAdapter extends RecyclerView.Adapter<ChatAdapter.BalaoViewHolde
     private long meuId;
 
     public void setMeuId(long meuId) {
+        if (this.meuId == meuId) {
+            return;
+        }
         this.meuId = meuId;
         notifyDataSetChanged();
     }

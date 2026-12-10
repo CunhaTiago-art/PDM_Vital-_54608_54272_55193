@@ -48,23 +48,92 @@
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_marginTop="2dp"
-        tools:text="Filha, Neto, Enfermeiro e [Idoso]"
+        tools:text="Filha, Neto, Terapeuta ocupacional e Maria Silva"
         android:textColor="@color/vital_gray"
         android:textSize="16sp"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@+id/tvTituloChat" />
 
+    <!-- Botão discreto (só Cuidador): gerir / remover pessoas do grupo -->
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnGerirGrupoChat"
+        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:insetTop="0dp"
+        android:insetBottom="0dp"
+        android:minHeight="44dp"
+        android:text="Gerir pessoas do grupo ▾"
+        android:textAllCaps="false"
+        android:textColor="@color/vital_red"
+        android:textSize="15sp"
+        android:textStyle="bold"
+        android:visibility="gone"
+        app:cornerRadius="10dp"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@+id/tvMembrosChat"
+        app:strokeColor="@color/vital_red"
+        app:strokeWidth="1.5dp" />
+
+    <!-- Zona expansível para remover pessoas que não pertençam ao grupo (só Cuidador) -->
+    <com.google.android.material.card.MaterialCardView
+        android:id="@+id/cardGerirGrupoChat"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:visibility="gone"
+        app:cardBackgroundColor="#FFF5F5"
+        app:cardCornerRadius="12dp"
+        app:cardElevation="0dp"
+        app:layout_constrainedHeight="true"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintHeight_max="210dp"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@+id/btnGerirGrupoChat"
+        app:strokeColor="@color/vital_red"
+        app:strokeWidth="1.5dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="12dp">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Remover pessoas que não pertencem ao grupo:"
+                android:textColor="@color/vital_navy"
+                android:textSize="15sp"
+                android:textStyle="bold" />
+
+            <ScrollView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp">
+
+                <LinearLayout
+                    android:id="@+id/llMembrosGrupoChat"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical" />
+            </ScrollView>
+        </LinearLayout>
+    </com.google.android.material.card.MaterialCardView>
+
     <!-- Linha Divisória -->
     <View
         android:id="@+id/dividerChat"
         android:layout_width="0dp"
         android:layout_height="1.5dp"
-        android:layout_marginTop="12dp"
+        android:layout_marginTop="10dp"
         android:background="@color/vital_divider"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/tvMembrosChat" />
+        app:layout_constraintTop_toBottomOf="@+id/cardGerirGrupoChat" />
 
     <!-- Lista de Mensagens -->
     <androidx.recyclerview.widget.RecyclerView

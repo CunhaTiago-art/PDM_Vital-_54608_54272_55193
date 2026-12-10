@@ -10,6 +10,7 @@ import androidx.lifecycle.Transformations;
 
 import java.util.List;
 
+import pt.ubi.di.pdm.vital.VitalApp;
 import pt.ubi.di.pdm.vital.data.SessionManager;
 import pt.ubi.di.pdm.vital.data.VitalRepository;
 import pt.ubi.di.pdm.vital.data.model.EventoHistorial;
@@ -27,6 +28,7 @@ public class HistorialViewModel extends AndroidViewModel {
     public static final String TUDO = "TUDO";
     public static final String TOMAS = "TOMA";
     public static final String CONSULTAS = "CONSULTA";
+    public static final String NOTAS = "NOTA";
 
     private final VitalRepository repositorio;
     private final SessionManager sessao;
@@ -43,7 +45,7 @@ public class HistorialViewModel extends AndroidViewModel {
 
     public HistorialViewModel(@NonNull Application aplicacao) {
         super(aplicacao);
-        repositorio = new VitalRepository(aplicacao);
+        repositorio = VitalApp.obterRepositorio(aplicacao);
         sessao = repositorio.getSessao();
 
         eventos = Transformations.switchMap(filtro, repositorio::observarHistorial);

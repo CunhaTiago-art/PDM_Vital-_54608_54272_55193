@@ -3,6 +3,7 @@ package pt.ubi.di.pdm.vital;
 import android.net.Uri;
 import android.os.Bundle;
 import android.text.InputType;
+import android.view.LayoutInflater;
 import android.view.View;
 import android.widget.ArrayAdapter;
 import android.widget.EditText;
@@ -14,8 +15,8 @@ import android.widget.Toast;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
-import androidx.appcompat.app.AlertDialog;
 import androidx.annotation.NonNull;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
 import androidx.lifecycle.ViewModelProvider;
@@ -33,34 +34,27 @@ import pt.ubi.di.pdm.vital.util.EnquadramentoEcra;
 import pt.ubi.di.pdm.vital.util.FotosUtil;
 
 /**
- * Emergência.
+ * Emergência / Contactos.
  *
- * Os contactos vêm da tabela de membros, ordenados pela coluna ordemEmergencia:
- * 1 é o contacto principal, 2 o segundo. Não estão escritos no código nem no
- * layout, por isso mudar o contacto principal é alterar um número na base de dados.
- *
- * A chamada é feita com ACTION_DIAL, que abre o marcador com o número já escrito
- * mas deixa a decisão final à pessoa. ACTION_CALL ligaria sozinho e exigiria uma
- * permissão perigosa — numa app para idosos, um toque acidental não deve iniciar
- * uma chamada.
+ * Os contactos vêm da tabela de membros, ordenados por ordemEmergencia
+ * (1 = principal, 2 = segundo, 3+ = contactos adicionais).
+ * Em Modo Cuidador permite adicionar novos contactos, editar e remover.
  */
 public class EmergenciaActivity extends AppCompatActivity {
 
-    private static final PapelMembro[] PAPEIS_REDE = {
-            PapelMembro.FILHA,
-            PapelMembro.FILHO,
-            PapelMembro.NETO,
-            PapelMembro.NETA,
-            PapelMembro.ENFERMEIRO,
-            PapelMembro.TERAPEUTA,
-            PapelMembro.CUIDADOR
+    private static final String[] OPCOES_PAPEL_CONTACTO = {
+            "Filha/o",
+            "Neta/o",
+            "Terapeuta ocupacional",
+            "Outro"
     };
 
     private EmergenciaViewModel modelo;
+    private boolean modoCuidador;
     private Membro membroPrincipal;
     private Membro membroSegundo;
     private Membro membroEmEdicao;
-    /** Chave do caminho da foto da camara, para nao ficar orfa ao rodar o ecra. */
+    /** Chave do caminho da foto da câmara, para não ficar órfã ao rodar o ecrã. */
     private static final String ESTADO_FICHEIRO_CAMARA = "ficheiroCamara";
 
     private File ficheiroFotoCamara;
@@ -111,19 +105,21 @@ public class EmergenciaActivity extends AppCompatActivity {
         }
 
         modelo = new ViewModelProvider(this).get(EmergenciaViewModel.class);
-
-        boolean modoCuidador = !new SessionManager(this).isIdoso();
+        modoCuidador = !new SessionManager(this).isIdoso();
 
         TextView tvTitulo = findViewById(R.id.tvTituloEmergencia);
         TextView tvInstrucao = findViewById(R.id.tvInstrucaoEmergencia);
         View btnLigar112 = findViewById(R.id.btnLigar112);
+        View btnAdicionarContacto = findViewById(R.id.btnAdicionarContacto);
         View btnLigarPrincipal = findViewById(R.id.btnLigarPrincipal);
         View btnLigarSecundario = findViewById(R.id.btnLigarSecundario);
+        LinearLayout llContactosAdicionais = findViewById(R.id.llContactosAdicionais);
 
         if (modoCuidador) {
-            tvTitulo.setText("Gerir Contactos de Emergência");
-            tvInstrucao.setText("Toque nos cartões para editar os contactos e toque na foto para a alterar.");
+            tvTitulo.setText("Gerir Contactos");
+            tvInstrucao.setText("Toque nos cartões para editar, na foto para a alterar ou adicione novos contactos.");
             btnLigar112.setVisibility(View.GONE);
+            btnAdicionarContacto.setVisibility(View.VISIBLE);
             btnLigarPrincipal.setVisibility(View.GONE);
             btnLigarSecundario.setVisibility(View.GONE);
         }
@@ -144,7 +140,7 @@ public class EmergenciaActivity extends AppCompatActivity {
 
             if (membroPrincipal != null) {
                 tvNomePrincipal.setText(membroPrincipal.getNome());
-                tvNumeroPrincipal.setText(texto(membroPrincipal.getTelefone()));
+                tvNumeroPrincipal.setText(textoComPapel(membroPrincipal));
                 numeroPrincipal = membroPrincipal.getTelefone();
                 btnLigarPrincipal.setVisibility(modoCuidador ? View.GONE : View.VISIBLE);
                 FotosUtil.mostrarFotoOuPlaceholder(
@@ -161,7 +157,7 @@ public class EmergenciaActivity extends AppCompatActivity {
 
             if (membroSegundo != null) {
                 tvNomeSegundo.setText(membroSegundo.getNome());
-                tvNumeroSegundo.setText(texto(membroSegundo.getTelefone()));
+                tvNumeroSegundo.setText(textoComPapel(membroSegundo));
                 numeroSegundo = membroSegundo.getTelefone();
                 btnLigarSecundario.setVisibility(modoCuidador ? View.GONE : View.VISIBLE);
                 FotosUtil.mostrarFotoOuPlaceholder(
@@ -175,11 +171,10 @@ public class EmergenciaActivity extends AppCompatActivity {
                 btnLigarSecundario.setVisibility(View.GONE);
                 FotosUtil.mostrarFotoOuPlaceholder(ivFotoSegundo, tvFotoSegundo, null);
             }
+
+            desenharContactosAdicionais(llContactosAdicionais, contactos);
         });
 
-        // No Modo Idoso este ecrã só serve para ligar. Configurar contactos é
-        // tarefa do cuidador: mexer aqui por engano deixaria o idoso sem forma
-        // de pedir ajuda, que é o contrário do que o ecrã existe para fazer.
         View cardContactoPrincipal = findViewById(R.id.cardContactoPrincipal);
         cardContactoPrincipal.setOnClickListener(v -> {
             if (modoCuidador) {
@@ -227,8 +222,19 @@ public class EmergenciaActivity extends AppCompatActivity {
                     mostrarDialogoContacto(null, 2);
                 }
             });
+
+            btnAdicionarContacto.setOnClickListener(v -> {
+                int ordemSugerida;
+                if (membroPrincipal == null) {
+                    ordemSugerida = 1;
+                } else if (membroSegundo == null) {
+                    ordemSugerida = 2;
+                } else {
+                    ordemSugerida = 0; // próximo número livre na base de dados
+                }
+                mostrarDialogoContacto(null, ordemSugerida);
+            });
         } else {
-            // Tocar na foto faz o mesmo que tocar no cartão: liga.
             findViewById(R.id.cardFotoContactoPrincipal).setOnClickListener(
                     v -> cardContactoPrincipal.performClick());
             findViewById(R.id.cardFotoSegundoContacto).setOnClickListener(
@@ -239,6 +245,45 @@ public class EmergenciaActivity extends AppCompatActivity {
         btnLigarSecundario.setOnClickListener(v -> ligar(numeroSegundo));
         btnLigar112.setOnClickListener(v -> ligar("112"));
         findViewById(R.id.btnVoltarEmergencia).setOnClickListener(v -> finish());
+    }
+
+    private void desenharContactosAdicionais(LinearLayout container, List<Membro> contactos) {
+        container.removeAllViews();
+        if (contactos == null || contactos.size() <= 2) {
+            return;
+        }
+        LayoutInflater inflater = LayoutInflater.from(this);
+        for (int i = 2; i < contactos.size(); i++) {
+            Membro membro = contactos.get(i);
+            View item = inflater.inflate(R.layout.item_contacto_adicional, container, false);
+
+            TextView tvPapel = item.findViewById(R.id.tvPapelContactoExtra);
+            TextView tvNome = item.findViewById(R.id.tvNomeContactoExtra);
+            TextView tvNumero = item.findViewById(R.id.tvNumeroContactoExtra);
+            ImageView ivFoto = item.findViewById(R.id.ivFotoContactoExtra);
+            View tvFoto = item.findViewById(R.id.tvFotoContactoExtra);
+            View cardFoto = item.findViewById(R.id.cardFotoContactoExtra);
+            View btnLigar = item.findViewById(R.id.btnLigarContactoExtra);
+
+            tvPapel.setText(etiquetaPapelContacto(membro.getPapel()).toUpperCase());
+            tvNome.setText(membro.getNome());
+            tvNumero.setText(texto(membro.getTelefone()));
+            FotosUtil.mostrarFotoOuPlaceholder(ivFoto, tvFoto, membro.getFotoUri());
+
+            if (modoCuidador) {
+                btnLigar.setVisibility(View.GONE);
+                item.setOnClickListener(v -> mostrarDialogoContacto(membro, membro.getOrdemEmergencia()));
+                cardFoto.setOnClickListener(v -> mostrarDialogoFoto(membro));
+            } else {
+                btnLigar.setVisibility(View.VISIBLE);
+                View.OnClickListener acaoLigar = v -> ligar(membro.getTelefone());
+                item.setOnClickListener(acaoLigar);
+                cardFoto.setOnClickListener(acaoLigar);
+                btnLigar.setOnClickListener(acaoLigar);
+            }
+
+            container.addView(item);
+        }
     }
 
     /** O idoso não configura contactos: é avisado de quem o pode fazer. */
@@ -301,25 +346,17 @@ public class EmergenciaActivity extends AppCompatActivity {
         container.addView(etNome);
 
         TextView tvLabelPapel = new TextView(this);
-        tvLabelPapel.setText("Papel na rede");
+        tvLabelPapel.setText("Relação / Papel");
         tvLabelPapel.setTextSize(14f);
         tvLabelPapel.setTextColor(ContextCompat.getColor(this, R.color.vital_gray));
         tvLabelPapel.setPadding(0, dp(12), 0, dp(4));
         container.addView(tvLabelPapel);
 
-        List<String> etiquetas = new ArrayList<>();
-        int indiceSelecionado = 0;
-        for (int i = 0; i < PAPEIS_REDE.length; i++) {
-            etiquetas.add(PAPEIS_REDE[i].getEtiqueta());
-            if (editar && existente.getPapel() == PAPEIS_REDE[i]) {
-                indiceSelecionado = i;
-            }
-        }
         Spinner spPapel = new Spinner(this);
         ArrayAdapter<String> adapterPapel = new ArrayAdapter<>(
-                this, android.R.layout.simple_spinner_dropdown_item, etiquetas);
+                this, android.R.layout.simple_spinner_dropdown_item, OPCOES_PAPEL_CONTACTO);
         spPapel.setAdapter(adapterPapel);
-        spPapel.setSelection(indiceSelecionado);
+        spPapel.setSelection(editar ? indicePapelContacto(existente.getPapel()) : 0);
         container.addView(spPapel);
 
         EditText etTelefone = new EditText(this);
@@ -338,11 +375,13 @@ public class EmergenciaActivity extends AppCompatActivity {
 
         String titulo;
         if (editar) {
-            titulo = "Editar contacto de emergência";
+            titulo = "Editar contacto";
+        } else if (ordemSeNovo == 1) {
+            titulo = "Adicionar contacto principal";
+        } else if (ordemSeNovo == 2) {
+            titulo = "Adicionar segundo contacto";
         } else {
-            titulo = ordemSeNovo == 1
-                    ? "Adicionar contacto principal"
-                    : "Adicionar segundo contacto";
+            titulo = "Adicionar contacto";
         }
 
         AlertDialog.Builder builder = new AlertDialog.Builder(this)
@@ -362,16 +401,19 @@ public class EmergenciaActivity extends AppCompatActivity {
                     }
                     Membro alvo = editar ? existente : new Membro();
                     alvo.setNome(nome);
-                    alvo.setPapel(PAPEIS_REDE[spPapel.getSelectedItemPosition()]);
+                    alvo.setPapel(papelParaIndiceContacto(
+                            spPapel.getSelectedItemPosition(),
+                            editar ? existente.getPapel() : null));
                     alvo.setTelefone(tel);
                     if (!editar) {
-                        alvo.setOrdemEmergencia(ordemSeNovo);
                         alvo.setPodeVerHistorial(true);
                         alvo.setRecebeAvisos(true);
+                        modelo.guardarContactoEmergencia(alvo, ordemSeNovo);
+                    } else {
+                        modelo.guardarMembro(alvo);
                     }
-                    modelo.guardarMembro(alvo);
                     Toast.makeText(this,
-                            editar ? "Contacto atualizado." : "Contacto de emergência adicionado.",
+                            editar ? "Contacto atualizado." : "Contacto adicionado.",
                             Toast.LENGTH_SHORT).show();
                 });
 
@@ -382,16 +424,56 @@ public class EmergenciaActivity extends AppCompatActivity {
         builder.show();
     }
 
+    /** Mapeia o papel guardado para uma das 4 opções: Filha/o, Neta/o, Terapeuta ocupacional, Outro. */
+    public static int indicePapelContacto(PapelMembro papel) {
+        if (papel == PapelMembro.FILHA || papel == PapelMembro.FILHO) {
+            return 0;
+        }
+        if (papel == PapelMembro.NETA || papel == PapelMembro.NETO) {
+            return 1;
+        }
+        if (papel == PapelMembro.TERAPEUTA) {
+            return 2;
+        }
+        return 3;
+    }
+
+    /** Converte o índice selecionado no Spinner de volta para PapelMembro preservando género existente. */
+    public static PapelMembro papelParaIndiceContacto(int indice, PapelMembro papelAtual) {
+        switch (indice) {
+            case 0:
+                return papelAtual == PapelMembro.FILHO ? PapelMembro.FILHO : PapelMembro.FILHA;
+            case 1:
+                return papelAtual == PapelMembro.NETO ? PapelMembro.NETO : PapelMembro.NETA;
+            case 2:
+                return PapelMembro.TERAPEUTA;
+            default:
+                return PapelMembro.OUTRO;
+        }
+    }
+
+    private static String etiquetaPapelContacto(PapelMembro papel) {
+        return OPCOES_PAPEL_CONTACTO[indicePapelContacto(papel)];
+    }
+
+    private String textoComPapel(Membro membro) {
+        String tel = texto(membro.getTelefone());
+        if (membro.getPapel() == null) {
+            return tel;
+        }
+        return etiquetaPapelContacto(membro.getPapel()) + " · " + tel;
+    }
+
     private void confirmarRemocaoContacto(Membro membro) {
         new AlertDialog.Builder(this)
-                .setTitle("Remover contacto de emergência")
+                .setTitle("Remover contacto")
                 .setMessage("Remover " + membro.getNome()
                         + " dos contactos de emergência? Continuará disponível na Comunidade.")
                 .setNegativeButton("Cancelar", null)
                 .setPositiveButton("Remover", (d, w) -> {
                     membro.setOrdemEmergencia(0);
                     modelo.guardarMembro(membro);
-                    Toast.makeText(this, "Contacto removido da emergência.", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(this, "Contacto removido.", Toast.LENGTH_SHORT).show();
                 })
                 .show();
     }

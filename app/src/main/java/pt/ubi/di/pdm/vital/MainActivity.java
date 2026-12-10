@@ -29,6 +29,7 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 
+import pt.ubi.di.pdm.vital.alarmes.NotificacoesChat;
 import pt.ubi.di.pdm.vital.data.SessionManager;
 import pt.ubi.di.pdm.vital.data.model.TomaDeHoje;
 import pt.ubi.di.pdm.vital.util.Chamadas;
@@ -45,8 +46,11 @@ import pt.ubi.di.pdm.vital.ui.dashboard.TomasHojeAdapter;
 public class MainActivity extends AppCompatActivity {
 
     private DashboardViewModel modelo;
+    private SessionManager sessao;
     private TomaDeHoje proxima;
     private boolean modoCuidador;
+    private TextView tvModoPerfil;
+    private TextView tvBadgeComunidade;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -55,6 +59,7 @@ public class MainActivity extends AppCompatActivity {
         EnquadramentoEcra.aplicar(this);
 
         modelo = new ViewModelProvider(this).get(DashboardViewModel.class);
+        sessao = new SessionManager(this);
 
         TextView tvData = findViewById(R.id.tvDataHoje);
         TextView tvHora = findViewById(R.id.tvHoraToma);
@@ -63,10 +68,39 @@ public class MainActivity extends AppCompatActivity {
         MaterialButton btnJaTomei = findViewById(R.id.btnJaTomeiDashboard);
         View cardProxima = findViewById(R.id.cardProximaToma);
         RecyclerView rvHoje = findViewById(R.id.rvTomasHoje);
+        tvBadgeComunidade = findViewById(R.id.tvBadgeComunidade);
 
         tvData.setText(dataDeHoje());
         configurarModoPerfil();
         pedirPermissaoNotificacoes();
+
+        // Garante que o membro local está pronto e atualiza o observador de mensagens por ler
+        ((VitalApp) getApplication()).getRepositorio().prepararSessao(id ->
+                runOnUiThread(() -> modelo.atualizarSessao()));
+
+        modelo.getIdoso().observe(this, idoso -> atualizarTextoBarraPerfil());
+        modelo.getCuidador().observe(this, cuidador -> atualizarTextoBarraPerfil());
+
+        modelo.getMensagensPorLer().observe(this, porLer -> {
+            int n = porLer == null ? 0 : porLer;
+            if (n > 0) {
+                tvBadgeComunidade.setText(n == 1 ? "1 nova" : n + " novas");
+                tvBadgeComunidade.setVisibility(View.VISIBLE);
+            } else {
+                tvBadgeComunidade.setVisibility(View.GONE);
+            }
+        });
+
+        modelo.getUltimaMensagemPorLer().observe(this, ultima -> {
+            if (ultima == null || ultima.mensagem == null) {
+                return;
+            }
+            long idMsg = ultima.mensagem.getId();
+            if (idMsg > sessao.getUltimaMensagemNotificada()) {
+                sessao.setUltimaMensagemNotificada(idMsg);
+                NotificacoesChat.mostrar(this, ultima.autorNome, ultima.mensagem.getTexto());
+            }
+        });
 
         // ---------- Lista "Hoje" ----------
         TomasHojeAdapter adaptador = new TomasHojeAdapter(this::perguntarSeConfirma);
@@ -172,23 +206,22 @@ public class MainActivity extends AppCompatActivity {
                 .show();
     }
 
+    @Override
+    protected void onResume() {
+        super.onResume();
+        modelo.atualizarSessao();
+        atualizarTextoBarraPerfil();
+    }
+
     private void configurarModoPerfil() {
-        SessionManager sessao = new SessionManager(this);
         modoCuidador = !sessao.isIdoso();
 
-        String nome = sessao.getNome();
-        if (nome == null || nome.trim().isEmpty()) {
-            nome = sessao.getPerfil();
-        }
-
         MaterialCardView cardBarra = findViewById(R.id.cardBarraPerfil);
-        TextView tvModoPerfil = findViewById(R.id.tvModoPerfil);
+        tvModoPerfil = findViewById(R.id.tvModoPerfil);
         ImageButton btnDefinicoes = findViewById(R.id.btnDefinicoes);
-        View layoutAtalhosCuidador = findViewById(R.id.layoutAtalhosCuidador);
         MaterialCardView cardProxima = findViewById(R.id.cardProximaToma);
         TextView tvEtiqueta = findViewById(R.id.tvEtiquetaProximaToma);
         MaterialButton btnJaTomei = findViewById(R.id.btnJaTomeiDashboard);
-
 
         btnDefinicoes.setOnClickListener(v ->
                 startActivity(new Intent(this, DefinicoesActivity.class)));
@@ -199,10 +232,8 @@ public class MainActivity extends AppCompatActivity {
 
             cardBarra.setCardBackgroundColor(navy);
             tvModoPerfil.setTextColor(branco);
-            tvModoPerfil.setText("Modo Cuidador · " + nome);
             btnDefinicoes.setImageTintList(ColorStateList.valueOf(branco));
 
-            layoutAtalhosCuidador.setVisibility(View.VISIBLE);
             cardProxima.setStrokeColor(navy);
             tvEtiqueta.setText("PRÓXIMA TOMA DO UTENTE");
             tvEtiqueta.setTextColor(navy);
@@ -217,18 +248,28 @@ public class MainActivity extends AppCompatActivity {
             btnSos.setLongClickable(false);
             btnSos.setOnClickListener(v ->
                     startActivity(new Intent(this, EmergenciaActivity.class)));
-
-            findViewById(R.id.btnCuidadorHistorial).setOnClickListener(v ->
-                    startActivity(new Intent(this, HistorialActivity.class)));
-            findViewById(R.id.btnCuidadorConsultas).setOnClickListener(v ->
-                    startActivity(new Intent(this, ConsultasActivity.class)));
-            findViewById(R.id.btnCuidadorChat).setOnClickListener(v ->
-                    startActivity(new Intent(this, ChatFamiliaActivity.class)));
         } else {
-            tvModoPerfil.setText("Olá, " + nome + " · Modo Idoso");
             btnDefinicoes.setImageTintList(
                     ColorStateList.valueOf(ContextCompat.getColor(this, R.color.vital_navy)));
-            layoutAtalhosCuidador.setVisibility(View.GONE);
+        }
+        atualizarTextoBarraPerfil();
+    }
+
+    private void atualizarTextoBarraPerfil() {
+        if (tvModoPerfil == null) {
+            return;
+        }
+        String nome = modoCuidador ? sessao.getNomeCuidador() : sessao.getNomeIdoso();
+        if (nome == null || nome.trim().isEmpty()) {
+            nome = sessao.getNome();
+        }
+        if (nome == null || nome.trim().isEmpty()) {
+            nome = sessao.getPerfil();
+        }
+        if (modoCuidador) {
+            tvModoPerfil.setText("Modo Cuidador · " + nome);
+        } else {
+            tvModoPerfil.setText("Olá, " + nome + " · Modo Idoso");
         }
     }
 
@@ -285,6 +326,9 @@ public class MainActivity extends AppCompatActivity {
      * Sem ela o alarme dispara na mesma, mas o aviso não aparece.
      */
     private void pedirPermissaoNotificacoes() {
+        if (!sessao.isNotificacoesAtivas()) {
+            return;
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
                 && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
                 != PackageManager.PERMISSION_GRANTED) {

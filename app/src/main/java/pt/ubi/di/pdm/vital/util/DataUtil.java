@@ -20,7 +20,6 @@ public final class DataUtil {
     private static final DateTimeFormatter DIA_SEMANA = DateTimeFormatter.ofPattern("EEE, d MMM", PT);
 
     private DataUtil() {
-        // classe utilitária, não se instancia
     }
 
     public static LocalDateTime paraDataHora(long millis) {
@@ -111,7 +110,7 @@ public final class DataUtil {
             return "Próxima semana";
         }
         long inicio = inicioDaSemana(deslocamento);
-        long fim = inicioDaSemana(deslocamento) + 6 * 86_400_000L;
+        long fim = inicio + 6 * 86_400_000L;
         return formatarDataCurta(inicio) + " – " + formatarDataCurta(fim);
     }
 

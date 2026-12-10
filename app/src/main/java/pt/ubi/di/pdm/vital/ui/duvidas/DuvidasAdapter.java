@@ -15,7 +15,7 @@ import java.util.List;
 import pt.ubi.di.pdm.vital.R;
 import pt.ubi.di.pdm.vital.data.model.DuvidaResumo;
 
-/** Lista do ecrã "Dúvidas e ajuda". */
+/** Lista do ecrã Ajuda. */
 public class DuvidasAdapter extends RecyclerView.Adapter<DuvidasAdapter.LinhaViewHolder> {
 
     public interface AoTocar {

@@ -8,41 +8,34 @@ import android.os.Build;
 import android.util.Log;
 
 import pt.ubi.di.pdm.vital.data.AppDatabase;
+import pt.ubi.di.pdm.vital.data.SessionManager;
 import pt.ubi.di.pdm.vital.data.model.RegistoToma;
 
 /**
- * Mantém no AlarmManager um alarme para a próxima toma por confirmar e outro
- * para o próximo lembrete de consulta.
- *
- * Não se agendam todas as tomas de uma vez. Basta a seguinte: quando ela tocar,
- * o {@link AlarmeReceiver} agenda a próxima, e assim sucessivamente — é isto que
- * torna os lembretes diários contínuos. Qualquer alteração às tomas (confirmar,
- * adiar, novo medicamento, suspender) volta a chamar {@link #reagendarAgora}, que
- * substitui o alarme anterior.
- *
- * Os horários vêm todos da tabela registo_tomas; aqui não se calcula nada.
+ * Agenda no AlarmManager apenas a próxima toma pendente e o próximo lembrete de consulta.
+ * Quando as notificações estão desativadas na app, cancela ambos os alarmes para evitar
+ * despertares desnecessários da CPU em modo Doze.
  */
 public final class AgendadorAlarmes {
 
     private static final String TAG = "AgendadorAlarmes";
 
     static final String ACAO_ALARME = "pt.ubi.di.pdm.vital.action.ALARME_TOMA";
-
-    /** Hora a que o alarme estava marcado; o receiver avisa as tomas desde aí. */
     static final String EXTRA_MOMENTO = "momento";
-
     static final String ACAO_LEMBRETE_CONSULTA = "pt.ubi.di.pdm.vital.action.LEMBRETE_CONSULTA";
 
     private static final int PEDIDO_ALARME = 1000;
     private static final int PEDIDO_CONSULTA = 1001;
-
-    /** Sem permissão de alarme exato, o sistema pode atrasar o aviso até este tempo. */
     private static final long JANELA_INEXATA_MS = 5 * 60 * 1000L;
+
+    /** Evita chamadas repetidas ao AlarmManager quando a hora agendada não mudou. */
+    private static long ultimoAlarmeToma = -1L;
+    private static long ultimoAlarmeConsulta = -1L;
 
     private AgendadorAlarmes() {
     }
 
-    /** Versão assíncrona, para chamar a partir da thread principal. */
+    /** Versão assíncrona, segura para chamar a partir da thread principal. */
     public static void reagendar(Context contexto) {
         Context app = contexto.getApplicationContext();
         AppDatabase.EXECUTOR.execute(() -> {
@@ -54,49 +47,78 @@ public final class AgendadorAlarmes {
         });
     }
 
-    /**
-     * Agenda os dois alarmes — o da próxima toma pendente e o do próximo lembrete
-     * de consulta — ou cancela o que não tiver nada para avisar.
-     * Faz leituras à base de dados: chamar fora da thread principal.
-     */
+    /** Agenda ou cancela ambos os alarmes. Chamar fora da thread principal. */
     public static void reagendarAgora(Context contexto) {
-        reagendarAgora(contexto, System.currentTimeMillis());
+        reagendarAgora(contexto, System.currentTimeMillis(), false);
     }
 
-    /**
-     * Agenda os dois alarmes para depois de `depoisDe` — usado pelos receivers
-     * com o mesmo timestamp `fim` da listagem para não perder eventos por milissegundos.
-     */
+    /** Agenda ambos os alarmes para depois de {@code depoisDe}. */
     public static void reagendarAgora(Context contexto, long depoisDe) {
+        reagendarAgora(contexto, depoisDe, false);
+    }
+
+    /** Força o reagendamento (usado após reinício, atualização da app ou mudança de hora). */
+    public static void forcarReagendamentoAgora(Context contexto) {
+        reagendarAgora(contexto, System.currentTimeMillis(), true);
+    }
+
+    private static void reagendarAgora(Context contexto, long depoisDe, boolean forcar) {
         Context app = contexto.getApplicationContext();
         AlarmManager alarmes = app.getSystemService(AlarmManager.class);
         if (alarmes == null) {
             return;
         }
+
+        // Com notificações desligadas na app, cancela os alarmes para não acordar o telemóvel em Doze.
+        if (!new SessionManager(app).isNotificacoesAtivas()) {
+            cancelarSeNecessario(alarmes,
+                    intencao(app, AlarmeReceiver.class, ACAO_ALARME, PEDIDO_ALARME, 0),
+                    true, forcar);
+            cancelarSeNecessario(alarmes,
+                    intencao(app, LembreteConsultaReceiver.class, ACAO_LEMBRETE_CONSULTA, PEDIDO_CONSULTA, 0),
+                    false, forcar);
+            return;
+        }
+
         AppDatabase bd = AppDatabase.getInstance(app);
 
-        // ---------- Medicação ----------
         RegistoToma proxima = bd.registoTomaDao().obterProximaParaAlarme(depoisDe);
         long quandoToma = proxima == null ? 0 : proxima.getDataPrevista();
-        agendar(alarmes, intencao(app, AlarmeReceiver.class, ACAO_ALARME, PEDIDO_ALARME, quandoToma),
-                quandoToma);
+        if (forcar || quandoToma != ultimoAlarmeToma) {
+            agendar(alarmes, intencao(app, AlarmeReceiver.class, ACAO_ALARME, PEDIDO_ALARME, quandoToma),
+                    quandoToma);
+            ultimoAlarmeToma = quandoToma;
+        }
 
-        // ---------- Consultas ----------
         long quandoConsulta = LembretesConsulta.proximoMomento(
                 bd.consultaDao().listarFuturas(depoisDe), depoisDe);
-        agendar(alarmes, intencao(app, LembreteConsultaReceiver.class, ACAO_LEMBRETE_CONSULTA,
-                PEDIDO_CONSULTA, quandoConsulta), quandoConsulta);
+        if (forcar || quandoConsulta != ultimoAlarmeConsulta) {
+            agendar(alarmes, intencao(app, LembreteConsultaReceiver.class, ACAO_LEMBRETE_CONSULTA,
+                    PEDIDO_CONSULTA, quandoConsulta), quandoConsulta);
+            ultimoAlarmeConsulta = quandoConsulta;
+        }
 
         Log.d(TAG, "Próxima toma: " + quandoToma + " · próximo lembrete de consulta: "
                 + quandoConsulta);
     }
 
-    /** quando = 0 cancela o alarme. */
+    private static void cancelarSeNecessario(AlarmManager alarmes, PendingIntent intencao,
+                                             boolean ehToma, boolean forcar) {
+        long ultimo = ehToma ? ultimoAlarmeToma : ultimoAlarmeConsulta;
+        if (forcar || ultimo != 0L) {
+            alarmes.cancel(intencao);
+            if (ehToma) {
+                ultimoAlarmeToma = 0L;
+            } else {
+                ultimoAlarmeConsulta = 0L;
+            }
+        }
+    }
+
     private static void agendar(AlarmManager alarmes, PendingIntent intencao, long quando) {
         if (quando == 0) {
             alarmes.cancel(intencao);
         } else if (podeAgendarExato(alarmes)) {
-            // AllowWhileIdle: toca mesmo com o telemóvel em Doze, de ecrã apagado.
             alarmes.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, quando, intencao);
         } else {
             alarmes.setWindow(AlarmManager.RTC_WAKEUP, quando, JANELA_INEXATA_MS, intencao);
@@ -107,10 +129,6 @@ public final class AgendadorAlarmes {
         return Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarmes.canScheduleExactAlarms();
     }
 
-    /**
-     * Há só um PendingIntent por tipo de alarme (mesmo código de pedido e mesma ação),
-     * por isso agendar outro substitui o anterior em vez de os acumular.
-     */
     private static PendingIntent intencao(Context contexto, Class<?> receiver, String acao,
                                           int pedido, long momento) {
         Intent intent = new Intent(contexto, receiver)

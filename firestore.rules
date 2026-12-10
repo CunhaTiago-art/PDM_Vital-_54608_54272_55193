@@ -134,6 +134,42 @@ service cloud.firestore {
 
         allow delete: if false;
       }
+
+      // ---------- Perfil de identificação da família (Idoso e Cuidador) ----------
+      // Apenas nomes e breves descrições para manter os cartões de identificação
+      // atualizados entre o telemóvel do cuidador e o do idoso (sem dados clínicos).
+
+      match /perfil/{docId} {
+        allow read: if autenticado() && docId == 'info';
+
+        allow create, update: if autenticado()
+                              && docId == 'info'
+                              && request.resource.data.autorUid == request.auth.uid
+                              && opcional(request.resource.data.idosoNome, 80)
+                              && opcional(request.resource.data.idosoDescricao, 300)
+                              && opcional(request.resource.data.cuidadorNome, 80)
+                              && opcional(request.resource.data.cuidadorDescricao, 300)
+                              && request.resource.data.atualizadoEm is int
+                              && request.resource.data.atualizadoEm > 0;
+
+        allow delete: if false;
+      }
+
+      // ---------- Participantes removidos do grupo de chat ----------
+
+      match /removidos/{uidRemovido} {
+        allow read: if autenticado();
+
+        allow create, update: if autenticado()
+                              && request.resource.data.removidoPorUid == request.auth.uid
+                              && request.resource.data.uidRemovido == uidRemovido
+                              && textoValido(request.resource.data.uidRemovido, 128)
+                              && opcional(request.resource.data.nomeRemovido, 80)
+                              && request.resource.data.removidoEm is int
+                              && request.resource.data.removidoEm > 0;
+
+        allow delete: if false;
+      }
     }
 
     // ---------- Tudo o resto ----------

@@ -37,6 +37,16 @@ public interface MembroDao {
     @Query("SELECT * FROM membros WHERE papel = 'IDOSO' LIMIT 1")
     Membro obterIdoso();
 
+    @Query("SELECT * FROM membros WHERE papel = 'CUIDADOR' ORDER BY id ASC LIMIT 1")
+    LiveData<Membro> observarCuidador();
+
+    /** Versão síncrona do cuidador principal. */
+    @Query("SELECT * FROM membros WHERE papel = 'CUIDADOR' ORDER BY id ASC LIMIT 1")
+    Membro obterCuidador();
+
+    @Query("SELECT COALESCE(MAX(ordemEmergencia), 0) FROM membros")
+    int obterMaxOrdemEmergencia();
+
     @Query("SELECT * FROM membros WHERE id = :id")
     Membro obterPorId(long id);
 

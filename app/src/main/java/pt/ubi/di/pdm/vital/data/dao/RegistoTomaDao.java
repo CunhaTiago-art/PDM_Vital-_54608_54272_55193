@@ -149,9 +149,8 @@ public interface RegistoTomaDao {
     LiveData<List<ResumoDia>> observarResumoPorDia(long inicio, long fim);
 
     /**
-     * Lista do Historial com os separadores Tudo / Tomas / Consultas.
-     * Junta três tabelas numa só lista ordenada no tempo.
-     * O filtro aceita "TUDO", "TOMA", "CONSULTA" ou "NOTA".
+     * Lista do Historial (filtros: "TUDO", "TOMA", "CONSULTA" ou "NOTA").
+     * Junta tomas, consultas e notas numa só lista ordenada da mais recente para a mais antiga.
      */
     @Query("SELECT 'TOMA' AS tipo, "
             + "       m.nome || ' ' || IFNULL(m.dosagem, '') AS titulo, "

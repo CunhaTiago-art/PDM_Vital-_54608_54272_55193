@@ -10,17 +10,13 @@ import androidx.lifecycle.Transformations;
 
 import java.util.List;
 
+import pt.ubi.di.pdm.vital.VitalApp;
 import pt.ubi.di.pdm.vital.data.SessionManager;
 import pt.ubi.di.pdm.vital.data.VitalRepository;
 import pt.ubi.di.pdm.vital.data.model.CategoriaDuvida;
 import pt.ubi.di.pdm.vital.data.model.DuvidaResumo;
 
-/**
- * Liga o ecrã "Dúvidas e ajuda" à base de dados.
- *
- * A categoria e o texto de pesquisa são estado observável: mudar qualquer um
- * deles faz a consulta correr de novo, com o filtro aplicado no SQL e não em Java.
- */
+/** Liga o ecrã de Ajuda à base de dados (filtro e pesquisa aplicados no SQL). */
 public class DuvidasViewModel extends AndroidViewModel {
 
     private final VitalRepository repositorio;
@@ -34,7 +30,7 @@ public class DuvidasViewModel extends AndroidViewModel {
 
     public DuvidasViewModel(@NonNull Application aplicacao) {
         super(aplicacao);
-        repositorio = new VitalRepository(aplicacao);
+        repositorio = VitalApp.obterRepositorio(aplicacao);
         sessao = repositorio.getSessao();
 
         // O gatilho junta as duas fontes: qualquer alteração passa por ele.

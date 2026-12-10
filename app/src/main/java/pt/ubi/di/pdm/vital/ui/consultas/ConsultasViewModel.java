@@ -8,6 +8,7 @@ import androidx.lifecycle.LiveData;
 
 import java.util.List;
 
+import pt.ubi.di.pdm.vital.VitalApp;
 import pt.ubi.di.pdm.vital.data.VitalRepository;
 import pt.ubi.di.pdm.vital.data.model.Consulta;
 import pt.ubi.di.pdm.vital.data.model.ConsultaComAcompanhante;
@@ -24,7 +25,7 @@ public class ConsultasViewModel extends AndroidViewModel {
 
     public ConsultasViewModel(@NonNull Application aplicacao) {
         super(aplicacao);
-        repositorio = new VitalRepository(aplicacao);
+        repositorio = VitalApp.obterRepositorio(aplicacao);
         proxima = repositorio.observarProximaConsultaDetalhada();
         futuras = repositorio.observarConsultasFuturasDetalhadas();
         passadas = repositorio.observarConsultasPassadasDetalhadas();

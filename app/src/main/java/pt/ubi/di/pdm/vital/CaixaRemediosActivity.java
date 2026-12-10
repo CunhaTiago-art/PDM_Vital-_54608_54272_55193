@@ -29,10 +29,8 @@ public class CaixaRemediosActivity extends AppCompatActivity {
         CaixaViewModel modelo = new ViewModelProvider(this).get(CaixaViewModel.class);
 
         MedicamentosAdapter adaptador = new MedicamentosAdapter(item -> {
-            // O ecrã de edição ainda não recebe um medicamento existente.
-            // Fica preparado: o id já é passado no Intent.
             Intent intent = new Intent(this, AdicionarRemedioActivity.class);
-            intent.putExtra("medicamentoId", item.medicamento.getId());
+            intent.putExtra(AdicionarRemedioActivity.EXTRA_MEDICAMENTO_ID, item.medicamento.getId());
             startActivity(intent);
         });
 

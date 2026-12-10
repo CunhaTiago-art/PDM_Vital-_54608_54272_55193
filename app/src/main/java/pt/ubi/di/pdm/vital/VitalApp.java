@@ -8,22 +8,18 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import pt.ubi.di.pdm.vital.alarmes.AgendadorAlarmes;
+import pt.ubi.di.pdm.vital.alarmes.NotificacoesChat;
 import pt.ubi.di.pdm.vital.alarmes.NotificacoesConsulta;
 import pt.ubi.di.pdm.vital.alarmes.NotificacoesToma;
 import pt.ubi.di.pdm.vital.data.SessionManager;
 import pt.ubi.di.pdm.vital.data.VitalRepository;
 import pt.ubi.di.pdm.vital.data.remote.SincronizacaoFirebase;
+import pt.ubi.di.pdm.vital.util.FotosUtil;
 
 /**
  * Classe de arranque da aplicação.
- *
- * Põe a base de dados local em dia (fecha consultas que já passaram, marca as
- * tomas que ficaram por confirmar e gera as tomas dos próximos dias), liga os
- * alarmes da medicação e liga a sincronização do chat com a nuvem, se houver um
- * código de família definido.
- *
- * Sem código de família, ou sem rede, a app funciona na mesma: tudo o que
- * importa está no Room, no telemóvel.
+ * Inicializa canais de notificação, alarmes, repositório partilhado e sincronização
+ * controlada pelo ciclo de vida (pausa rede em segundo plano para poupar bateria).
  */
 public class VitalApp extends Application {
 
@@ -38,9 +34,9 @@ public class VitalApp extends Application {
     public void onCreate() {
         super.onCreate();
 
-        // Alarmes: tem de ficar ligado antes de atualizarEstados(), que já reagenda.
         NotificacoesToma.criarCanal(this);
         NotificacoesConsulta.criarCanal(this);
+        NotificacoesChat.criarCanal(this);
         VitalRepository.setAgendador(registoTratado -> {
             if (registoTratado != 0) {
                 NotificacoesToma.cancelar(this, registoTratado);
@@ -48,14 +44,29 @@ public class VitalApp extends Application {
             AgendadorAlarmes.reagendarAgora(this);
         });
 
-        sessao = new SessionManager(this);
         repositorio = new VitalRepository(this);
+        sessao = repositorio.getSessao();
         repositorio.atualizarEstados();
 
-        sincronizacao = new SincronizacaoFirebase(this);
-        VitalRepository.setSincronizador(sincronizacao::enviarPendentes);
+        sincronizacao = new SincronizacaoFirebase(this, repositorio, sessao);
+        VitalRepository.setSincronizador(new VitalRepository.Sincronizador() {
+            @Override
+            public void enviarPendentes() {
+                sincronizacao.enviarPendentes();
+            }
 
-        // Otimização de bateria: a sincronização (Firebase) só escuta enquanto a app está em primeiro plano
+            @Override
+            public void publicarPerfilFamilia() {
+                sincronizacao.publicarPerfilFamilia();
+            }
+
+            @Override
+            public void publicarRemocaoMembro(String uid, String nome) {
+                sincronizacao.publicarRemocaoMembro(uid, nome);
+            }
+        });
+
+        // Pausa escutas e rede do Firestore em segundo plano para reduzir drenagem de bateria.
         registerActivityLifecycleCallbacks(new ActivityLifecycleCallbacks() {
             @Override
             public void onActivityStarted(@NonNull Activity activity) {
@@ -80,7 +91,31 @@ public class VitalApp extends Application {
         });
     }
 
-    /** Repositório partilhado, para as activities não criarem um por cada ecrã. */
+    @Override
+    public void onTrimMemory(int level) {
+        super.onTrimMemory(level);
+        if (level >= TRIM_MEMORY_UI_HIDDEN) {
+            FotosUtil.limparCache();
+        }
+    }
+
+    @Override
+    public void onLowMemory() {
+        super.onLowMemory();
+        FotosUtil.limparCache();
+    }
+
+    /** Reutiliza o repositório partilhado da aplicação em todos os ViewModels. */
+    public static VitalRepository obterRepositorio(Application aplicacao) {
+        if (aplicacao instanceof VitalApp) {
+            VitalRepository partilhado = ((VitalApp) aplicacao).getRepositorio();
+            if (partilhado != null) {
+                return partilhado;
+            }
+        }
+        return new VitalRepository(aplicacao);
+    }
+
     public VitalRepository getRepositorio() {
         return repositorio;
     }

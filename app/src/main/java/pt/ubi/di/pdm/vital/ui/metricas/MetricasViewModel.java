@@ -8,6 +8,7 @@ import androidx.lifecycle.LiveData;
 
 import java.util.List;
 
+import pt.ubi.di.pdm.vital.VitalApp;
 import pt.ubi.di.pdm.vital.data.VitalRepository;
 import pt.ubi.di.pdm.vital.data.model.MetricaSaude;
 import pt.ubi.di.pdm.vital.data.model.TipoMetrica;
@@ -32,7 +33,7 @@ public class MetricasViewModel extends AndroidViewModel {
 
     public MetricasViewModel(@NonNull Application aplicacao) {
         super(aplicacao);
-        repositorio = new VitalRepository(aplicacao);
+        repositorio = VitalApp.obterRepositorio(aplicacao);
 
         todas = repositorio.observarMetricas();
         ultimoBatimento = repositorio.observarUltimaMetrica(TipoMetrica.BATIMENTO);

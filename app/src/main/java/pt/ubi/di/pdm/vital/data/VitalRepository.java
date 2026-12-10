@@ -93,6 +93,8 @@ public class VitalRepository {
      */
     public interface Sincronizador {
         void enviarPendentes();
+        default void publicarPerfilFamilia() {}
+        default void publicarRemocaoMembro(String uid, String nome) {}
     }
 
     private static volatile Sincronizador sincronizador;
@@ -109,6 +111,28 @@ public class VitalRepository {
                 s.enviarPendentes();
             } catch (Exception e) {
                 Log.e(TAG, "Falha ao avisar a sincronização", e);
+            }
+        }
+    }
+
+    private void notificarPerfilAtualizado() {
+        Sincronizador s = sincronizador;
+        if (s != null) {
+            try {
+                s.publicarPerfilFamilia();
+            } catch (Exception e) {
+                Log.e(TAG, "Falha ao publicar perfil da família", e);
+            }
+        }
+    }
+
+    private void notificarRemocaoMembro(String uid, String nome) {
+        Sincronizador s = sincronizador;
+        if (s != null) {
+            try {
+                s.publicarRemocaoMembro(uid, nome);
+            } catch (Exception e) {
+                Log.e(TAG, "Falha ao publicar remoção do membro", e);
             }
         }
     }
@@ -459,6 +483,10 @@ public class VitalRepository {
         return membroDao.observarIdoso();
     }
 
+    public LiveData<Membro> observarCuidador() {
+        return membroDao.observarCuidador();
+    }
+
     public LiveData<List<Membro>> observarContactosEmergencia() {
         return membroDao.observarContactosEmergencia();
     }
@@ -478,11 +506,119 @@ public class VitalRepository {
             } else {
                 membroDao.atualizar(membro);
             }
+            if (membro.getPapel() == PapelMembro.IDOSO) {
+                sessao.atualizarNomeIdoso(membro.getNome());
+                sessao.setDescricaoIdoso(membro.getDescricao());
+                sessao.setPerfilAtualizadoEm(System.currentTimeMillis());
+                notificarPerfilAtualizado();
+            } else if (membro.getPapel() == PapelMembro.CUIDADOR
+                    && (membro.getId() == sessao.getMembroId()
+                    || membroDao.obterCuidador() != null
+                    && membroDao.obterCuidador().getId() == membro.getId())) {
+                sessao.atualizarNomeCuidador(membro.getNome());
+                sessao.setDescricaoCuidador(membro.getDescricao());
+                sessao.setPerfilAtualizadoEm(System.currentTimeMillis());
+                notificarPerfilAtualizado();
+            }
+        });
+    }
+
+    /**
+     * Atualiza de uma só vez a identificação do Idoso e do Cuidador (nomes e breves descrições),
+     * sincronizando Room, SessionManager (para Dashboard/Login) e Firestore.
+     */
+    public void atualizarPerfisIdentificacao(String nomeIdoso, String descricaoIdoso,
+                                             String nomeCuidador, String descricaoCuidador) {
+        executar("atualizar perfis de identificação", () -> {
+            if (nomeIdoso != null && !nomeIdoso.trim().isEmpty()) {
+                Membro idoso = membroDao.obterIdoso();
+                if (idoso == null) {
+                    idoso = new Membro();
+                    idoso.setPapel(PapelMembro.IDOSO);
+                    idoso.setPodeVerHistorial(true);
+                    idoso.setNome(nomeIdoso.trim());
+                    idoso.setDescricao(limparOpcional(descricaoIdoso));
+                    membroDao.inserir(idoso);
+                } else {
+                    idoso.setNome(nomeIdoso.trim());
+                    idoso.setDescricao(limparOpcional(descricaoIdoso));
+                    membroDao.atualizar(idoso);
+                }
+                sessao.atualizarNomeIdoso(nomeIdoso.trim());
+                sessao.setDescricaoIdoso(descricaoIdoso);
+            }
+
+            if (nomeCuidador != null && !nomeCuidador.trim().isEmpty()) {
+                Membro cuidador = null;
+                if (!sessao.isIdoso() && sessao.getMembroId() != 0) {
+                    Membro atual = membroDao.obterPorId(sessao.getMembroId());
+                    if (atual != null && atual.getPapel() == PapelMembro.CUIDADOR) {
+                        cuidador = atual;
+                    }
+                }
+                if (cuidador == null) {
+                    cuidador = membroDao.obterCuidador();
+                }
+                if (cuidador == null) {
+                    cuidador = new Membro();
+                    cuidador.setPapel(PapelMembro.CUIDADOR);
+                    cuidador.setPodeVerHistorial(true);
+                    cuidador.setRecebeAvisos(true);
+                    cuidador.setNome(nomeCuidador.trim());
+                    cuidador.setDescricao(limparOpcional(descricaoCuidador));
+                    long idNovo = membroDao.inserir(cuidador);
+                    if (!sessao.isIdoso()) {
+                        sessao.setMembroId(idNovo);
+                    }
+                } else {
+                    cuidador.setNome(nomeCuidador.trim());
+                    cuidador.setDescricao(limparOpcional(descricaoCuidador));
+                    membroDao.atualizar(cuidador);
+                }
+                sessao.atualizarNomeCuidador(nomeCuidador.trim());
+                sessao.setDescricaoCuidador(descricaoCuidador);
+            }
+
+            sessao.setPerfilAtualizadoEm(System.currentTimeMillis());
+            notificarPerfilAtualizado();
+        });
+    }
+
+    /** Guarda ou adiciona um contacto de emergência atribuindo a ordem seguinte quando necessário. */
+    public void guardarContactoEmergencia(Membro membro, int ordemSugerida) {
+        executar("guardar contacto de emergência", () -> {
+            if (membro.getOrdemEmergencia() <= 0) {
+                int ordem = ordemSugerida > 0
+                        ? ordemSugerida
+                        : membroDao.obterMaxOrdemEmergencia() + 1;
+                membro.setOrdemEmergencia(ordem);
+            }
+            if (membro.getId() == 0) {
+                membroDao.inserir(membro);
+            } else {
+                membroDao.atualizar(membro);
+            }
         });
     }
 
     public void apagarMembro(Membro membro) {
         executar("apagar o membro", () -> membroDao.apagar(membro));
+    }
+
+    /** Remove uma pessoa do grupo do chat localmente e propaga a remoção pelo Firebase. */
+    public void removerDoGrupoChat(Membro membro) {
+        if (membro == null) {
+            return;
+        }
+        executar("remover membro do grupo do chat", () -> {
+            String uid = membro.getUidRemoto();
+            String nome = membro.getNome();
+            if (uid != null && !uid.trim().isEmpty()) {
+                sessao.bloquearUidChat(uid);
+                notificarRemocaoMembro(uid, nome);
+            }
+            membroDao.apagar(membro);
+        });
     }
 
     // ==================================================================
@@ -497,6 +633,10 @@ public class VitalRepository {
         return chatDao.contarPorLer(idDoProprio);
     }
 
+    public LiveData<MensagemComAutor> observarUltimaMensagemPorLer(long idDoProprio) {
+        return chatDao.observarUltimaPorLer(idDoProprio);
+    }
+
     public void enviarMensagem(long autorId, String texto, TipoMensagem tipo, String anexoUri) {
         executar("enviar a mensagem", () -> {
             MensagemChat mensagem = new MensagemChat();
@@ -505,7 +645,8 @@ public class VitalRepository {
             mensagem.setTipo(tipo == null ? TipoMensagem.TEXTO : tipo);
             mensagem.setAnexoUri(anexoUri);
             mensagem.setDataHora(System.currentTimeMillis());
-            mensagem.setLida(true); // as próprias mensagens já estão lidas
+            // Fica por ler para os outros perfis; contarPorLer exclui sempre o próprio autor.
+            mensagem.setLida(false);
             // O identificador global é gerado aqui, e não pedido ao servidor.
             // Assim a linha local já o tem antes de a mensagem subir, e quando o
             // Firestore nos devolve o nosso próprio documento sabemos reconhecê-lo.
@@ -516,7 +657,14 @@ public class VitalRepository {
     }
 
     public void marcarChatComoLido() {
-        executar("marcar o chat como lido", chatDao::marcarTudoComoLido);
+        executar("marcar o chat como lido", () -> {
+            long meuId = sessao.getMembroId();
+            if (meuId != 0) {
+                chatDao.marcarOutrosComoLidos(meuId);
+            } else {
+                chatDao.marcarTudoComoLido();
+            }
+        });
     }
 
     // ==================================================================
@@ -640,28 +788,55 @@ public class VitalRepository {
      * Tem de ser chamado fora da thread principal.
      */
     public long garantirMembroLocal() {
-        String uid = sessao.getUidRemoto();
-        if (uid != null) {
-            return garantirMembro(uid, sessao.getNome(), sessao.getPapel());
-        }
-
         String nome = sessao.getNome();
         if (nome == null || nome.trim().isEmpty()) {
             nome = sessao.getPerfil();
+        } else {
+            nome = nome.trim();
         }
 
-        Membro existente = membroDao.obterPorNome(nome);
-        if (existente != null) {
-            return existente.getId();
-        }
-
-        // O perfil "Idoso" deve apanhar o idoso que já está na base de dados,
-        // mesmo que o nome escrito não seja exatamente igual ao que lá está.
+        // O perfil "Idoso" reutiliza sempre a linha do idoso na base de dados
+        // e atualiza o nome caso o utilizador tenha indicado um nome concreto.
         if (sessao.isIdoso()) {
             Membro idoso = membroDao.obterIdoso();
             if (idoso != null) {
+                if (!"Idoso".equalsIgnoreCase(nome) && !nome.equals(idoso.getNome())) {
+                    idoso.setNome(nome);
+                    membroDao.atualizar(idoso);
+                } else if ("Idoso".equalsIgnoreCase(nome) && idoso.getNome() != null
+                        && !idoso.getNome().trim().isEmpty()) {
+                    sessao.atualizarNomeIdoso(idoso.getNome());
+                }
+                if (idoso.getNome() != null && !idoso.getNome().trim().isEmpty()) {
+                    sessao.atualizarNomeIdoso(idoso.getNome());
+                }
                 return idoso.getId();
             }
+        } else {
+            Membro cuidador = membroDao.obterCuidador();
+            if (cuidador != null) {
+                if (!"Cuidador".equalsIgnoreCase(nome) && !nome.equals(cuidador.getNome())) {
+                    cuidador.setNome(nome);
+                    membroDao.atualizar(cuidador);
+                } else if ("Cuidador".equalsIgnoreCase(nome) && cuidador.getNome() != null
+                        && !cuidador.getNome().trim().isEmpty()) {
+                    sessao.atualizarNomeCuidador(cuidador.getNome());
+                }
+                if (cuidador.getNome() != null && !cuidador.getNome().trim().isEmpty()) {
+                    sessao.atualizarNomeCuidador(cuidador.getNome());
+                }
+                return cuidador.getId();
+            }
+        }
+
+        String uid = sessao.getUidRemoto();
+        if (uid != null) {
+            return garantirMembro(uid, nome, sessao.getPapel());
+        }
+
+        Membro existente = membroDao.obterPorNome(nome);
+        if (existente != null && existente.getPapel() == sessao.getPapel()) {
+            return existente.getId();
         }
 
         Membro novo = new Membro();
@@ -670,6 +845,14 @@ public class VitalRepository {
         novo.setPodeVerHistorial(true);
         novo.setRecebeAvisos(true);
         return membroDao.inserir(novo);
+    }
+
+    private static String limparOpcional(String valor) {
+        if (valor == null) {
+            return null;
+        }
+        String limpo = valor.trim();
+        return limpo.isEmpty() ? null : limpo;
     }
 
     /** Conteúdo escrito neste telemóvel que ainda está à espera de subir para a nuvem. */

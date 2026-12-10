@@ -28,6 +28,7 @@ public class Membro {
 
     private String telefone;          // opcional, pode ser null
     private String fotoUri;           // opcional, pode ser null
+    private String descricao;         // breve descrição (opcional, pode ser null)
 
     /** 0 = não é contacto de emergência; 1 = contacto principal; 2 = segundo contacto. */
     private int ordemEmergencia;
@@ -55,6 +56,9 @@ public class Membro {
 
     public String getFotoUri() { return fotoUri; }
     public void setFotoUri(String fotoUri) { this.fotoUri = fotoUri; }
+
+    public String getDescricao() { return descricao; }
+    public void setDescricao(String descricao) { this.descricao = descricao; }
 
     public int getOrdemEmergencia() { return ordemEmergencia; }
     public void setOrdemEmergencia(int ordemEmergencia) { this.ordemEmergencia = ordemEmergencia; }

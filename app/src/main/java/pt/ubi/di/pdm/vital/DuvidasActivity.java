@@ -2,6 +2,8 @@ package pt.ubi.di.pdm.vital;
 
 import android.content.res.ColorStateList;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.text.Editable;
 import android.text.InputType;
 import android.text.TextWatcher;
@@ -23,20 +25,18 @@ import pt.ubi.di.pdm.vital.ui.duvidas.DuvidasAdapter;
 import pt.ubi.di.pdm.vital.ui.duvidas.DuvidasViewModel;
 import pt.ubi.di.pdm.vital.util.EnquadramentoEcra;
 
-/**
- * Dúvidas e ajuda.
- *
- * A pesquisa e os chips de categoria não filtram em Java: são passados à
- * consulta SQL, que devolve já só o que interessa e com o número de respostas
- * de cada dúvida calculado pela própria base de dados.
- */
+/** Ecrã de Ajuda: pesquisa com debounce e filtro por categoria aplicados no SQL. */
 public class DuvidasActivity extends AppCompatActivity {
+
+    private static final long ATRASO_PESQUISA_MS = 250L;
 
     private DuvidasViewModel modelo;
     private MaterialButton btnTodas;
     private MaterialButton btnAlarmes;
     private MaterialButton btnMedicacao;
     private MaterialButton btnUsarApp;
+    private final Handler handlerPesquisa = new Handler(Looper.getMainLooper());
+    private Runnable tarefaPesquisa;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -59,7 +59,6 @@ public class DuvidasActivity extends AppCompatActivity {
         lista.setAdapter(adaptador);
         modelo.getDuvidas().observe(this, adaptador::submeter);
 
-        // ---------- Pesquisa ----------
         etPesquisa.addTextChangedListener(new TextWatcher() {
             @Override
             public void beforeTextChanged(CharSequence s, int i, int c, int a) {
@@ -71,7 +70,12 @@ public class DuvidasActivity extends AppCompatActivity {
 
             @Override
             public void afterTextChanged(Editable s) {
-                modelo.pesquisar(s.toString());
+                if (tarefaPesquisa != null) {
+                    handlerPesquisa.removeCallbacks(tarefaPesquisa);
+                }
+                String termo = s.toString();
+                tarefaPesquisa = () -> modelo.pesquisar(termo);
+                handlerPesquisa.postDelayed(tarefaPesquisa, ATRASO_PESQUISA_MS);
             }
         });
 
@@ -84,6 +88,14 @@ public class DuvidasActivity extends AppCompatActivity {
 
         findViewById(R.id.btnVoltarDuvidas).setOnClickListener(v -> finish());
         findViewById(R.id.btnFazerPergunta).setOnClickListener(v -> perguntar());
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        if (tarefaPesquisa != null) {
+            handlerPesquisa.removeCallbacks(tarefaPesquisa);
+        }
     }
 
     private void escolher(CategoriaDuvida categoria) {

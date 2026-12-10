@@ -23,7 +23,17 @@ public class Converters {
 
     @TypeConverter
     public static PapelMembro paraPapel(String valor) {
-        return valor == null ? null : PapelMembro.valueOf(valor);
+        if (valor == null) {
+            return null;
+        }
+        if ("MEDICO".equals(valor)) {
+            return PapelMembro.TERAPEUTA;
+        }
+        try {
+            return PapelMembro.valueOf(valor);
+        } catch (IllegalArgumentException e) {
+            return PapelMembro.OUTRO;
+        }
     }
 
     @TypeConverter

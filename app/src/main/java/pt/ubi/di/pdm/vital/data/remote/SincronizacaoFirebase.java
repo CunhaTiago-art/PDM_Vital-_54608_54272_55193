@@ -19,6 +19,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import pt.ubi.di.pdm.vital.alarmes.NotificacoesChat;
 import pt.ubi.di.pdm.vital.data.AppDatabase;
 import pt.ubi.di.pdm.vital.data.SessionManager;
 import pt.ubi.di.pdm.vital.data.VitalRepository;
@@ -34,20 +35,11 @@ import pt.ubi.di.pdm.vital.data.model.Resposta;
 import pt.ubi.di.pdm.vital.data.model.TipoMensagem;
 
 /**
- * Sincroniza com a nuvem apenas o que é conversa: mensagens de chat, dúvidas e respostas.
+ * Sincroniza com o Firestore apenas comunicação familiar e identificação não clínica:
+ * mensagens de chat, ajuda/dúvidas, respostas, perfil da família e removidos do grupo.
  *
- * Os dados clínicos — medicação, tomas, métricas de saúde, consultas e notas —
- * nunca passam por aqui. Ficam no Room, no telemóvel.
- *
- * O desenho é offline-first: a app escreve sempre primeiro na base de dados local,
- * o ecrã atualiza-se logo a partir do Room, e esta classe trata de empurrar o que
- * está pendente para o Firestore e de trazer o que os outros escreveram. Se não
- * houver rede, nada falha — fica por sincronizar e sobe da próxima vez.
- *
- * Estrutura no Firestore:
- *   familias/{codigo}/mensagens/{id}
- *   familias/{codigo}/duvidas/{id}
- *   familias/{codigo}/respostas/{id}
+ * Os dados clínicos (medicação, tomas, métricas, consultas e notas) ficam apenas no Room.
+ * A rede do Firestore é ligada em primeiro plano e desligada em segundo plano para poupar bateria.
  */
 public class SincronizacaoFirebase {
 
@@ -57,7 +49,11 @@ public class SincronizacaoFirebase {
     private static final String COL_MENSAGENS = "mensagens";
     private static final String COL_DUVIDAS = "duvidas";
     private static final String COL_RESPOSTAS = "respostas";
+    private static final String COL_PERFIL = "perfil";
+    private static final String DOC_INFO_PERFIL = "info";
+    private static final String COL_REMOVIDOS = "removidos";
 
+    private final Context appContext;
     private final AppDatabase bd;
     private final VitalRepository repositorio;
     private final SessionManager sessao;
@@ -74,9 +70,15 @@ public class SincronizacaoFirebase {
     private int geracao;
 
     public SincronizacaoFirebase(Context context) {
-        bd = AppDatabase.getInstance(context);
-        repositorio = new VitalRepository(context);
-        sessao = new SessionManager(context);
+        this(context, new VitalRepository(context), new SessionManager(context));
+    }
+
+    public SincronizacaoFirebase(Context context, VitalRepository repositorioPartilhado,
+                                 SessionManager sessaoPartilhada) {
+        appContext = context.getApplicationContext();
+        bd = AppDatabase.getInstance(appContext);
+        repositorio = repositorioPartilhado;
+        sessao = sessaoPartilhada;
         chatDao = bd.chatDao();
         comunidadeDao = bd.comunidadeDao();
         membroDao = bd.membroDao();
@@ -88,19 +90,16 @@ public class SincronizacaoFirebase {
     //  Arranque e paragem
     // ==================================================================
 
-    /**
-     * Entra na conversa da família. Sem código de família não há nada a sincronizar,
-     * e a app continua a funcionar só com a base de dados local.
-     */
+    /** Liga a rede do Firestore e arranca as escutas quando existe código de família. */
     public synchronized void iniciar() {
         if (ativa) {
             return;
         }
         if (codigoSeguro() == null) {
-            Log.d(TAG, "Sem código de família: a app fica só em modo local.");
             return;
         }
 
+        nuvem.enableNetwork();
         final int geracaoAtual = ++geracao;
         FirebaseUser utilizador = autenticacao.getCurrentUser();
         if (utilizador != null) {
@@ -117,7 +116,7 @@ public class SincronizacaoFirebase {
         }
     }
 
-    /** Larga as escutas. Chamar quando a app vai para segundo plano, se for preciso. */
+    /** Fecha as escutas e desliga a rede do Firestore para poupar bateria em segundo plano. */
     public synchronized void parar() {
         geracao++;
         for (ListenerRegistration escuta : escutas) {
@@ -128,6 +127,7 @@ public class SincronizacaoFirebase {
             respostasEmEspera.clear();
         }
         ativa = false;
+        nuvem.disableNetwork();
     }
 
     /** Define o código de família e arranca a sincronização de seguida. */
@@ -153,7 +153,8 @@ public class SincronizacaoFirebase {
                     sessao.setMembroId(meuId);
                 }
                 Membro eu = membroDao.obterPorId(meuId);
-                if (eu != null && eu.getUidRemoto() == null) {
+                Membro donoAnterior = membroDao.obterPorUid(uid);
+                if (eu != null && eu.getUidRemoto() == null && donoAnterior == null) {
                     membroDao.definirUid(meuId, uid);
                 }
             } catch (Exception e) {
@@ -161,6 +162,8 @@ public class SincronizacaoFirebase {
             }
         });
 
+        escutarRemovidos();
+        escutarPerfilFamilia();
         escutarMensagens();
         escutarDuvidas();
         escutarRespostas();
@@ -195,43 +198,55 @@ public class SincronizacaoFirebase {
                         Log.e(TAG, "Falha a escutar as mensagens", erro);
                         return;
                     }
+                    List<DocumentSnapshot> novas = new ArrayList<>();
                     for (DocumentChange alteracao : instantaneo.getDocumentChanges()) {
                         if (alteracao.getType() == DocumentChange.Type.ADDED) {
-                            guardarMensagem(alteracao.getDocument());
+                            novas.add(alteracao.getDocument());
                         }
+                    }
+                    if (!novas.isEmpty()) {
+                        AppDatabase.EXECUTOR.execute(() -> {
+                            for (DocumentSnapshot doc : novas) {
+                                guardarMensagemSincrono(doc);
+                            }
+                        });
                     }
                 }));
     }
 
-    private void guardarMensagem(DocumentSnapshot doc) {
-        AppDatabase.EXECUTOR.execute(() -> {
-            try {
-                // Já cá está? Acontece sempre com as mensagens que nós próprios enviámos:
-                // o Firestore devolve-nos o documento que acabámos de criar.
-                if (chatDao.obterPorIdRemoto(doc.getId()) != null) {
-                    return;
-                }
-                String uidAutor = doc.getString("autorUid");
-                if (uidAutor == null) {
-                    return;
-                }
-                long autorId = repositorio.garantirMembro(uidAutor,
-                        doc.getString("autorNome"), lerPapel(doc.getString("autorPapel")));
-
-                MensagemChat mensagem = new MensagemChat();
-                mensagem.setAutorId(autorId);
-                mensagem.setTexto(doc.getString("texto"));
-                mensagem.setDataHora(lerData(doc, "dataHora"));
-                mensagem.setTipo("VOZ".equals(doc.getString("tipo"))
-                        ? TipoMensagem.VOZ : TipoMensagem.TEXTO);
-                mensagem.setLida(uidAutor.equals(sessao.getUidRemoto()));
-                mensagem.setIdRemoto(doc.getId());
-                mensagem.setSincronizado(true);
-                chatDao.inserir(mensagem);
-            } catch (Exception e) {
-                Log.e(TAG, "Falha ao guardar a mensagem recebida", e);
+    private void guardarMensagemSincrono(DocumentSnapshot doc) {
+        try {
+            if (chatDao.obterPorIdRemoto(doc.getId()) != null) {
+                return;
             }
-        });
+            String uidAutor = doc.getString("autorUid");
+            if (uidAutor == null || sessao.isUidBloqueadoChat(uidAutor)) {
+                return;
+            }
+            String autorNome = doc.getString("autorNome");
+            String texto = doc.getString("texto");
+            long autorId = repositorio.garantirMembro(uidAutor,
+                    autorNome, lerPapel(doc.getString("autorPapel")));
+
+            boolean minhaMensagem = uidAutor.equals(sessao.getUidRemoto());
+            MensagemChat mensagem = new MensagemChat();
+            mensagem.setAutorId(autorId);
+            mensagem.setTexto(texto);
+            mensagem.setDataHora(lerData(doc, "dataHora"));
+            mensagem.setTipo("VOZ".equals(doc.getString("tipo"))
+                    ? TipoMensagem.VOZ : TipoMensagem.TEXTO);
+            mensagem.setLida(minhaMensagem);
+            mensagem.setIdRemoto(doc.getId());
+            mensagem.setSincronizado(true);
+            long idInserido = chatDao.inserir(mensagem);
+
+            if (!minhaMensagem && idInserido > 0) {
+                sessao.setUltimaMensagemNotificada(idInserido);
+                NotificacoesChat.mostrar(appContext, autorNome, texto);
+            }
+        } catch (Exception e) {
+            Log.e(TAG, "Falha ao guardar a mensagem recebida", e);
+        }
     }
 
     private void escutarDuvidas() {
@@ -242,58 +257,63 @@ public class SincronizacaoFirebase {
                         Log.e(TAG, "Falha a escutar as dúvidas", erro);
                         return;
                     }
+                    List<DocumentSnapshot> alteradas = new ArrayList<>();
                     for (DocumentChange alteracao : instantaneo.getDocumentChanges()) {
                         if (alteracao.getType() != DocumentChange.Type.REMOVED) {
-                            guardarDuvida(alteracao.getDocument());
+                            alteradas.add(alteracao.getDocument());
                         }
+                    }
+                    if (!alteradas.isEmpty()) {
+                        AppDatabase.EXECUTOR.execute(() -> {
+                            for (DocumentSnapshot doc : alteradas) {
+                                guardarDuvidaSincrono(doc);
+                            }
+                        });
                     }
                 }));
     }
 
-    private void guardarDuvida(DocumentSnapshot doc) {
-        AppDatabase.EXECUTOR.execute(() -> {
-            try {
-                Duvida existente = comunidadeDao.obterDuvidaPorIdRemoto(doc.getId());
-                boolean resolvida = Boolean.TRUE.equals(doc.getBoolean("resolvida"));
-                if (existente != null) {
-                    // A única coisa que muda numa dúvida depois de criada
-                    if (existente.isResolvida() != resolvida) {
-                        existente.setResolvida(resolvida);
-                        comunidadeDao.atualizarDuvida(existente);
-                    }
-                    return;
+    private void guardarDuvidaSincrono(DocumentSnapshot doc) {
+        try {
+            Duvida existente = comunidadeDao.obterDuvidaPorIdRemoto(doc.getId());
+            boolean resolvida = Boolean.TRUE.equals(doc.getBoolean("resolvida"));
+            if (existente != null) {
+                if (existente.isResolvida() != resolvida) {
+                    existente.setResolvida(resolvida);
+                    comunidadeDao.atualizarDuvida(existente);
                 }
-                String uidAutor = doc.getString("autorUid");
-                if (uidAutor == null) {
-                    return;
-                }
-                long autorId = repositorio.garantirMembro(uidAutor,
-                        doc.getString("autorNome"), lerPapel(doc.getString("autorPapel")));
-
-                Duvida duvida = new Duvida();
-                duvida.setAutorId(autorId);
-                duvida.setTitulo(doc.getString("titulo"));
-                duvida.setDescricao(doc.getString("descricao"));
-                duvida.setCategoria(lerCategoria(doc.getString("categoria")));
-                duvida.setDataHora(lerData(doc, "dataHora"));
-                duvida.setResolvida(resolvida);
-                duvida.setIdRemoto(doc.getId());
-                duvida.setSincronizado(true);
-                comunidadeDao.inserirDuvida(duvida);
-
-                List<DocumentSnapshot> pendentes;
-                synchronized (respostasEmEspera) {
-                    pendentes = respostasEmEspera.remove(doc.getId());
-                }
-                if (pendentes != null) {
-                    for (DocumentSnapshot resp : pendentes) {
-                        guardarResposta(resp);
-                    }
-                }
-            } catch (Exception e) {
-                Log.e(TAG, "Falha ao guardar a dúvida recebida", e);
+                return;
             }
-        });
+            String uidAutor = doc.getString("autorUid");
+            if (uidAutor == null) {
+                return;
+            }
+            long autorId = repositorio.garantirMembro(uidAutor,
+                    doc.getString("autorNome"), lerPapel(doc.getString("autorPapel")));
+
+            Duvida duvida = new Duvida();
+            duvida.setAutorId(autorId);
+            duvida.setTitulo(doc.getString("titulo"));
+            duvida.setDescricao(doc.getString("descricao"));
+            duvida.setCategoria(lerCategoria(doc.getString("categoria")));
+            duvida.setDataHora(lerData(doc, "dataHora"));
+            duvida.setResolvida(resolvida);
+            duvida.setIdRemoto(doc.getId());
+            duvida.setSincronizado(true);
+            comunidadeDao.inserirDuvida(duvida);
+
+            List<DocumentSnapshot> pendentes;
+            synchronized (respostasEmEspera) {
+                pendentes = respostasEmEspera.remove(doc.getId());
+            }
+            if (pendentes != null) {
+                for (DocumentSnapshot resp : pendentes) {
+                    guardarRespostaSincrono(resp);
+                }
+            }
+        } catch (Exception e) {
+            Log.e(TAG, "Falha ao guardar a dúvida recebida", e);
+        }
     }
 
     private void escutarRespostas() {
@@ -304,51 +324,238 @@ public class SincronizacaoFirebase {
                         Log.e(TAG, "Falha a escutar as respostas", erro);
                         return;
                     }
+                    List<DocumentSnapshot> novas = new ArrayList<>();
                     for (DocumentChange alteracao : instantaneo.getDocumentChanges()) {
                         if (alteracao.getType() == DocumentChange.Type.ADDED) {
-                            guardarResposta(alteracao.getDocument());
+                            novas.add(alteracao.getDocument());
                         }
+                    }
+                    if (!novas.isEmpty()) {
+                        AppDatabase.EXECUTOR.execute(() -> {
+                            for (DocumentSnapshot doc : novas) {
+                                guardarRespostaSincrono(doc);
+                            }
+                        });
                     }
                 }));
     }
 
-    private void guardarResposta(DocumentSnapshot doc) {
+    private void guardarRespostaSincrono(DocumentSnapshot doc) {
+        try {
+            if (comunidadeDao.obterRespostaPorIdRemoto(doc.getId()) != null) {
+                return;
+            }
+            String uidAutor = doc.getString("autorUid");
+            String duvidaRemota = doc.getString("duvidaRemotaId");
+            if (uidAutor == null || duvidaRemota == null) {
+                return;
+            }
+            Duvida duvida = comunidadeDao.obterDuvidaPorIdRemoto(duvidaRemota);
+            if (duvida == null) {
+                synchronized (respostasEmEspera) {
+                    respostasEmEspera
+                            .computeIfAbsent(duvidaRemota, k -> new ArrayList<>())
+                            .add(doc);
+                }
+                return;
+            }
+            long autorId = repositorio.garantirMembro(uidAutor,
+                    doc.getString("autorNome"), lerPapel(doc.getString("autorPapel")));
+
+            Resposta resposta = new Resposta();
+            resposta.setDuvidaId(duvida.getId());
+            resposta.setAutorId(autorId);
+            resposta.setTexto(doc.getString("texto"));
+            resposta.setDataHora(lerData(doc, "dataHora"));
+            resposta.setIdRemoto(doc.getId());
+            resposta.setSincronizado(true);
+            comunidadeDao.inserirResposta(resposta);
+        } catch (Exception e) {
+            Log.e(TAG, "Falha ao guardar a resposta recebida", e);
+        }
+    }
+
+    private void escutarPerfilFamilia() {
+        escutas.add(colecao(COL_PERFIL)
+                .document(DOC_INFO_PERFIL)
+                .addSnapshotListener((doc, erro) -> {
+                    if (erro != null) {
+                        Log.w(TAG, "Perfil da família indisponível na nuvem", erro);
+                        return;
+                    }
+                    if (doc == null || !doc.exists()) {
+                        return;
+                    }
+                    aplicarPerfilRemoto(doc);
+                }));
+    }
+
+    private void aplicarPerfilRemoto(DocumentSnapshot doc) {
         AppDatabase.EXECUTOR.execute(() -> {
             try {
-                if (comunidadeDao.obterRespostaPorIdRemoto(doc.getId()) != null) {
+                long atualizadoRemoto = lerData(doc, "atualizadoEm");
+                if (atualizadoRemoto <= sessao.getPerfilAtualizadoEm()) {
                     return;
                 }
-                String uidAutor = doc.getString("autorUid");
-                String duvidaRemota = doc.getString("duvidaRemotaId");
-                if (uidAutor == null || duvidaRemota == null) {
-                    return;
-                }
-                // A resposta pode chegar antes da dúvida a que pertence.
-                // Nesse caso deixamos passar: volta a ser entregue no próximo arranque.
-                Duvida duvida = comunidadeDao.obterDuvidaPorIdRemoto(duvidaRemota);
-                if (duvida == null) {
-                    synchronized (respostasEmEspera) {
-                        respostasEmEspera
-                                .computeIfAbsent(duvidaRemota, k -> new ArrayList<>())
-                                .add(doc);
-                    }
-                    return;
-                }
-                long autorId = repositorio.garantirMembro(uidAutor,
-                        doc.getString("autorNome"), lerPapel(doc.getString("autorPapel")));
+                String idosoNome = doc.getString("idosoNome");
+                String idosoDesc = doc.getString("idosoDescricao");
+                String cuidadorNome = doc.getString("cuidadorNome");
+                String cuidadorDesc = doc.getString("cuidadorDescricao");
 
-                Resposta resposta = new Resposta();
-                resposta.setDuvidaId(duvida.getId());
-                resposta.setAutorId(autorId);
-                resposta.setTexto(doc.getString("texto"));
-                resposta.setDataHora(lerData(doc, "dataHora"));
-                resposta.setIdRemoto(doc.getId());
-                resposta.setSincronizado(true);
-                comunidadeDao.inserirResposta(resposta);
+                if (idosoNome != null && !idosoNome.trim().isEmpty()) {
+                    Membro idoso = membroDao.obterIdoso();
+                    if (idoso == null) {
+                        idoso = new Membro();
+                        idoso.setPapel(PapelMembro.IDOSO);
+                        idoso.setPodeVerHistorial(true);
+                        idoso.setNome(idosoNome.trim());
+                        idoso.setDescricao(idosoDesc);
+                        membroDao.inserir(idoso);
+                    } else {
+                        idoso.setNome(idosoNome.trim());
+                        idoso.setDescricao(idosoDesc);
+                        membroDao.atualizar(idoso);
+                    }
+                    sessao.atualizarNomeIdoso(idosoNome.trim());
+                    sessao.setDescricaoIdoso(idosoDesc);
+                }
+
+                if (cuidadorNome != null && !cuidadorNome.trim().isEmpty()) {
+                    Membro cuidador = membroDao.obterCuidador();
+                    if (cuidador == null) {
+                        cuidador = new Membro();
+                        cuidador.setPapel(PapelMembro.CUIDADOR);
+                        cuidador.setPodeVerHistorial(true);
+                        cuidador.setRecebeAvisos(true);
+                        cuidador.setNome(cuidadorNome.trim());
+                        cuidador.setDescricao(cuidadorDesc);
+                        membroDao.inserir(cuidador);
+                    } else {
+                        cuidador.setNome(cuidadorNome.trim());
+                        cuidador.setDescricao(cuidadorDesc);
+                        membroDao.atualizar(cuidador);
+                    }
+                    sessao.atualizarNomeCuidador(cuidadorNome.trim());
+                    sessao.setDescricaoCuidador(cuidadorDesc);
+                }
+
+                sessao.setPerfilAtualizadoEm(atualizadoRemoto);
             } catch (Exception e) {
-                Log.e(TAG, "Falha ao guardar a resposta recebida", e);
+                Log.e(TAG, "Falha ao aplicar perfil remoto da família", e);
             }
         });
+    }
+
+    private void escutarRemovidos() {
+        escutas.add(colecao(COL_REMOVIDOS)
+                .addSnapshotListener((instantaneo, erro) -> {
+                    if (erro != null) {
+                        Log.w(TAG, "Lista de removidos indisponível na nuvem", erro);
+                        return;
+                    }
+                    if (instantaneo == null) {
+                        return;
+                    }
+                    List<DocumentSnapshot> removidos = new ArrayList<>();
+                    for (DocumentChange alteracao : instantaneo.getDocumentChanges()) {
+                        if (alteracao.getType() != DocumentChange.Type.REMOVED) {
+                            removidos.add(alteracao.getDocument());
+                        }
+                    }
+                    if (!removidos.isEmpty()) {
+                        AppDatabase.EXECUTOR.execute(() -> {
+                            for (DocumentSnapshot doc : removidos) {
+                                aplicarRemocaoRemotaSincrona(doc);
+                            }
+                        });
+                    }
+                }));
+    }
+
+    private void aplicarRemocaoRemotaSincrona(DocumentSnapshot doc) {
+        String uidRemovido = doc.getString("uidRemovido");
+        if (uidRemovido == null || uidRemovido.trim().isEmpty()) {
+            uidRemovido = doc.getId();
+        }
+        try {
+            if (uidRemovido.equals(sessao.getUidRemoto())) {
+                parar();
+                sessao.setCodigoFamilia(null);
+                return;
+            }
+            sessao.bloquearUidChat(uidRemovido);
+            Membro membro = membroDao.obterPorUid(uidRemovido);
+            if (membro != null && membro.getPapel() != PapelMembro.IDOSO) {
+                membroDao.apagar(membro);
+            }
+        } catch (Exception e) {
+            Log.e(TAG, "Falha ao aplicar remoção remota", e);
+        }
+    }
+
+    /** Publica os nomes e breves descrições do Idoso e do Cuidador para a família. */
+    public void publicarPerfilFamilia() {
+        if (!ativa || codigoSeguro() == null) {
+            return;
+        }
+        AppDatabase.EXECUTOR.execute(() -> {
+            if (!ativa || codigoSeguro() == null) {
+                return;
+            }
+            try {
+                String uid = sessao.getUidRemoto();
+                if (uid == null) {
+                    return;
+                }
+                Membro idoso = membroDao.obterIdoso();
+                Membro cuidador = membroDao.obterCuidador();
+                String idosoNome = idoso != null && idoso.getNome() != null
+                        ? idoso.getNome() : sessao.getNomeIdoso();
+                String idosoDesc = idoso != null && idoso.getDescricao() != null
+                        ? idoso.getDescricao() : sessao.getDescricaoIdoso();
+                String cuidadorNome = cuidador != null && cuidador.getNome() != null
+                        ? cuidador.getNome() : sessao.getNomeCuidador();
+                String cuidadorDesc = cuidador != null && cuidador.getDescricao() != null
+                        ? cuidador.getDescricao() : sessao.getDescricaoCuidador();
+
+                long agora = Math.max(System.currentTimeMillis(), sessao.getPerfilAtualizadoEm());
+                sessao.setPerfilAtualizadoEm(agora);
+
+                Map<String, Object> dados = new HashMap<>();
+                dados.put("autorUid", uid);
+                dados.put("idosoNome", idosoNome == null ? "" : idosoNome);
+                dados.put("idosoDescricao", idosoDesc == null ? "" : idosoDesc);
+                dados.put("cuidadorNome", cuidadorNome == null ? "" : cuidadorNome);
+                dados.put("cuidadorDescricao", cuidadorDesc == null ? "" : cuidadorDesc);
+                dados.put("atualizadoEm", agora);
+
+                colecao(COL_PERFIL).document(DOC_INFO_PERFIL).set(dados)
+                        .addOnFailureListener(e ->
+                                Log.w(TAG, "Falha ao publicar perfil da família na nuvem", e));
+            } catch (Exception e) {
+                Log.e(TAG, "Erro ao preparar perfil da família", e);
+            }
+        });
+    }
+
+    /** Publica a remoção de um participante do grupo do chat para os outros telemóveis. */
+    public void publicarRemocaoMembro(String uidRemovido, String nomeRemovido) {
+        if (!ativa || codigoSeguro() == null || uidRemovido == null || uidRemovido.trim().isEmpty()) {
+            return;
+        }
+        String meuUid = sessao.getUidRemoto();
+        if (meuUid == null) {
+            return;
+        }
+        Map<String, Object> dados = new HashMap<>();
+        dados.put("uidRemovido", uidRemovido.trim());
+        dados.put("nomeRemovido", nomeRemovido == null ? "" : nomeRemovido.trim());
+        dados.put("removidoPorUid", meuUid);
+        dados.put("removidoEm", System.currentTimeMillis());
+
+        colecao(COL_REMOVIDOS).document(uidRemovido.trim()).set(dados)
+                .addOnFailureListener(e ->
+                        Log.w(TAG, "Falha ao publicar remoção do grupo na nuvem", e));
     }
 
     // ==================================================================
@@ -487,10 +694,13 @@ public class SincronizacaoFirebase {
         if (valor == null) {
             return PapelMembro.CUIDADOR;
         }
+        if ("MEDICO".equals(valor)) {
+            return PapelMembro.TERAPEUTA;
+        }
         try {
             return PapelMembro.valueOf(valor);
         } catch (IllegalArgumentException e) {
-            return PapelMembro.CUIDADOR;
+            return PapelMembro.OUTRO;
         }
     }
 

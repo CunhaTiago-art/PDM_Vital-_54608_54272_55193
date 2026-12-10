@@ -8,6 +8,7 @@ import androidx.lifecycle.LiveData;
 
 import java.util.List;
 
+import pt.ubi.di.pdm.vital.VitalApp;
 import pt.ubi.di.pdm.vital.data.VitalRepository;
 import pt.ubi.di.pdm.vital.data.model.Membro;
 
@@ -19,7 +20,7 @@ public class EmergenciaViewModel extends AndroidViewModel {
 
     public EmergenciaViewModel(@NonNull Application aplicacao) {
         super(aplicacao);
-        repositorio = new VitalRepository(aplicacao);
+        repositorio = VitalApp.obterRepositorio(aplicacao);
         contactos = repositorio.observarContactosEmergencia();
     }
 
@@ -29,5 +30,9 @@ public class EmergenciaViewModel extends AndroidViewModel {
 
     public void guardarMembro(Membro membro) {
         repositorio.guardarMembro(membro);
+    }
+
+    public void guardarContactoEmergencia(Membro membro, int ordemSugerida) {
+        repositorio.guardarContactoEmergencia(membro, ordemSugerida);
     }
 }

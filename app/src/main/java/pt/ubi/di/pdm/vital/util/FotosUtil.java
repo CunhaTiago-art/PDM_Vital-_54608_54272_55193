@@ -5,6 +5,7 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.net.Uri;
 import android.util.Log;
+import android.util.LruCache;
 import android.view.View;
 import android.widget.ImageView;
 
@@ -25,8 +26,23 @@ public final class FotosUtil {
     private static final String PASTA_FOTOS = "fotos";
     private static final int MAX_DIMENSAO_PX = 800;
     private static final int QUALIDADE_JPEG = 85;
+    private static final int MAX_CACHE_KB = Math.min(4 * 1024,
+            (int) (Runtime.getRuntime().maxMemory() / 1024L / 16L));
+
+    private static final LruCache<String, Bitmap> CACHE = new LruCache<String, Bitmap>(
+            Math.max(512, MAX_CACHE_KB)) {
+        @Override
+        protected int sizeOf(String chave, Bitmap valor) {
+            return valor.getByteCount() / 1024;
+        }
+    };
 
     private FotosUtil() {
+    }
+
+    /** Liberta os bitmaps em cache (ex.: quando a app vai para segundo plano). */
+    public static void limparCache() {
+        CACHE.evictAll();
     }
 
     /** Cria um ficheiro novo dentro de filesDir/fotos/ pronto para receber uma foto. */
@@ -137,13 +153,14 @@ public final class FotosUtil {
         }
     }
 
-    /** Apaga um ficheiro de foto local se existir. */
+    /** Apaga um ficheiro de foto local se existir e invalida a respetiva cache. */
     public static void apagarFoto(String caminho) {
         if (caminho == null || caminho.trim().isEmpty()) {
             return;
         }
         try {
             File f = new File(caminho);
+            CACHE.remove(chaveCache(caminho, f.lastModified()));
             if (f.exists()) {
                 //noinspection ResultOfMethodCallIgnored
                 f.delete();
@@ -153,9 +170,7 @@ public final class FotosUtil {
         }
     }
 
-    /**
-     * Carrega a foto local para o ImageView. Devolve true se a foto existir e for mostrada.
-     */
+    /** Carrega a foto local (usando cache em memória) para o ImageView. */
     public static boolean mostrarFoto(ImageView imageView, String caminho) {
         if (imageView == null || caminho == null || caminho.trim().isEmpty()) {
             return false;
@@ -165,17 +180,22 @@ public final class FotosUtil {
             return false;
         }
         try {
-            BitmapFactory.Options bounds = new BitmapFactory.Options();
-            bounds.inJustDecodeBounds = true;
-            BitmapFactory.decodeFile(caminho, bounds);
-            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
-                return false;
-            }
-            BitmapFactory.Options opts = new BitmapFactory.Options();
-            opts.inSampleSize = calcularSampleSize(bounds.outWidth, bounds.outHeight);
-            Bitmap bmp = BitmapFactory.decodeFile(caminho, opts);
-            if (bmp == null) {
-                return false;
+            String chave = chaveCache(caminho, ficheiro.lastModified());
+            Bitmap bmp = CACHE.get(chave);
+            if (bmp == null || bmp.isRecycled()) {
+                BitmapFactory.Options bounds = new BitmapFactory.Options();
+                bounds.inJustDecodeBounds = true;
+                BitmapFactory.decodeFile(caminho, bounds);
+                if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+                    return false;
+                }
+                BitmapFactory.Options opts = new BitmapFactory.Options();
+                opts.inSampleSize = calcularSampleSize(bounds.outWidth, bounds.outHeight);
+                bmp = BitmapFactory.decodeFile(caminho, opts);
+                if (bmp == null) {
+                    return false;
+                }
+                CACHE.put(chave, bmp);
             }
             imageView.setImageBitmap(bmp);
             imageView.setScaleType(ImageView.ScaleType.CENTER_CROP);
@@ -184,6 +204,10 @@ public final class FotosUtil {
             Log.e(TAG, "Falha ao mostrar foto: " + caminho, e);
             return false;
         }
+    }
+
+    private static String chaveCache(String caminho, long modificadoEm) {
+        return caminho + ":" + modificadoEm;
     }
 
     /** Mostra a foto no ImageView ou, na sua ausência, mantém o placeholder visível. */

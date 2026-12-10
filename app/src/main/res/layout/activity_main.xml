@@ -125,77 +125,6 @@
             android:layout_height="wrap_content"
             android:orientation="vertical">
 
-            <!-- Atalhos rápidos exclusivos do Modo Cuidador -->
-            <LinearLayout
-                android:id="@+id/layoutAtalhosCuidador"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="12dp"
-                android:baselineAligned="false"
-                android:orientation="horizontal"
-                android:visibility="gone">
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnCuidadorHistorial"
-                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginEnd="6dp"
-                    android:layout_weight="1"
-                    android:insetTop="0dp"
-                    android:insetBottom="0dp"
-                    android:minHeight="52dp"
-                    android:paddingHorizontal="6dp"
-                    android:text="Historial"
-                    android:textAllCaps="false"
-                    android:textColor="@color/vital_navy"
-                    android:textSize="15sp"
-                    android:textStyle="bold"
-                    app:cornerRadius="12dp"
-                    app:strokeColor="@color/vital_navy"
-                    app:strokeWidth="2dp" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnCuidadorConsultas"
-                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginHorizontal="3dp"
-                    android:layout_weight="1"
-                    android:insetTop="0dp"
-                    android:insetBottom="0dp"
-                    android:minHeight="52dp"
-                    android:paddingHorizontal="6dp"
-                    android:text="Consultas"
-                    android:textAllCaps="false"
-                    android:textColor="@color/vital_navy"
-                    android:textSize="15sp"
-                    android:textStyle="bold"
-                    app:cornerRadius="12dp"
-                    app:strokeColor="@color/vital_navy"
-                    app:strokeWidth="2dp" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnCuidadorChat"
-                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="6dp"
-                    android:layout_weight="1"
-                    android:insetTop="0dp"
-                    android:insetBottom="0dp"
-                    android:minHeight="52dp"
-                    android:paddingHorizontal="6dp"
-                    android:text="Chat"
-                    android:textAllCaps="false"
-                    android:textColor="@color/vital_navy"
-                    android:textSize="15sp"
-                    android:textStyle="bold"
-                    app:cornerRadius="12dp"
-                    app:strokeColor="@color/vital_navy"
-                    app:strokeWidth="2dp" />
-            </LinearLayout>
-
             <!-- Cartão: PRÓXIMA TOMA -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/cardProximaToma"
@@ -288,7 +217,7 @@
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
 
-    <!-- Atalho 1: Botão Comunidade -->
+    <!-- Atalho 1: Botão Comunidade + indicador de novas mensagens no chat -->
     <com.google.android.material.button.MaterialButton
         android:id="@+id/btnComunidade"
         style="@style/Widget.MaterialComponents.Button.OutlinedButton"
@@ -314,6 +243,26 @@
         app:layout_constraintStart_toStartOf="parent"
         app:strokeColor="@color/vital_green"
         app:strokeWidth="2dp" />
+
+    <TextView
+        android:id="@+id/tvBadgeComunidade"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginEnd="10dp"
+        android:background="@drawable/bg_badge_notificacao"
+        android:elevation="6dp"
+        android:gravity="center"
+        android:minHeight="28dp"
+        android:paddingHorizontal="10dp"
+        android:paddingVertical="3dp"
+        android:text="1 nova"
+        android:textColor="@color/white"
+        android:textSize="13sp"
+        android:textStyle="bold"
+        android:visibility="gone"
+        app:layout_constraintBottom_toBottomOf="@+id/btnComunidade"
+        app:layout_constraintEnd_toEndOf="@+id/btnComunidade"
+        app:layout_constraintTop_toTopOf="@+id/btnComunidade" />
 
     <!-- Atalhos 2 e 3: Caixa de Remédios e SOS -->
     <LinearLayout

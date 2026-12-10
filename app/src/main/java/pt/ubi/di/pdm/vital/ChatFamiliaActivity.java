@@ -2,24 +2,35 @@ package pt.ubi.di.pdm.vital;
 
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.res.ColorStateList;
+import android.graphics.Typeface;
 import android.os.Bundle;
 import android.speech.RecognizerIntent;
+import android.view.Gravity;
+import android.view.View;
 import android.widget.EditText;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.google.android.material.button.MaterialButton;
+
 import java.util.ArrayList;
 import java.util.List;
 
+import pt.ubi.di.pdm.vital.alarmes.NotificacoesChat;
 import pt.ubi.di.pdm.vital.data.model.Membro;
 import pt.ubi.di.pdm.vital.data.model.MensagemComAutor;
+import pt.ubi.di.pdm.vital.data.model.PapelMembro;
 import pt.ubi.di.pdm.vital.ui.chat.ChatAdapter;
 import pt.ubi.di.pdm.vital.ui.chat.ChatViewModel;
 import pt.ubi.di.pdm.vital.util.EnquadramentoEcra;
@@ -27,10 +38,8 @@ import pt.ubi.di.pdm.vital.util.EnquadramentoEcra;
 /**
  * Chat da família.
  *
- * Este ecrã é o exemplo completo do caminho dos dados na aplicação:
- * Activity -> ViewModel -> VitalRepository -> Room, e o Room devolve LiveData
- * que atualiza a lista sozinha. A sincronização com a nuvem acontece por trás,
- * sem este ecrã saber que ela existe.
+ * Activity -> ViewModel -> VitalRepository -> Room (com sincronização Firestore por trás).
+ * Em Modo Cuidador inclui ainda uma zona dedicada para remover pessoas que não pertençam ao grupo.
  */
 public class ChatFamiliaActivity extends AppCompatActivity {
 
@@ -38,6 +47,10 @@ public class ChatFamiliaActivity extends AppCompatActivity {
     private ChatAdapter adaptador;
     private RecyclerView lista;
     private EditText etMensagem;
+    private MaterialButton btnGerirGrupo;
+    private View cardGerirGrupo;
+    private LinearLayout llMembrosGrupo;
+    private boolean painelGrupoAberto;
 
     private final ActivityResultLauncher<Intent> lancarDitadoVoz =
             registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), resultado -> {
@@ -72,6 +85,20 @@ public class ChatFamiliaActivity extends AppCompatActivity {
         etMensagem = findViewById(R.id.etMensagemChat);
         TextView tvMembros = findViewById(R.id.tvMembrosChat);
         lista = findViewById(R.id.rvChatMensagens);
+        btnGerirGrupo = findViewById(R.id.btnGerirGrupoChat);
+        cardGerirGrupo = findViewById(R.id.cardGerirGrupoChat);
+        llMembrosGrupo = findViewById(R.id.llMembrosGrupoChat);
+
+        if (modelo.isCuidador()) {
+            btnGerirGrupo.setVisibility(View.VISIBLE);
+            btnGerirGrupo.setOnClickListener(v -> {
+                painelGrupoAberto = !painelGrupoAberto;
+                cardGerirGrupo.setVisibility(painelGrupoAberto ? View.VISIBLE : View.GONE);
+                btnGerirGrupo.setText(painelGrupoAberto
+                        ? "Fechar gestão do grupo ▴"
+                        : "Gerir pessoas do grupo ▾");
+            });
+        }
 
         // ---------- Lista de mensagens ----------
         adaptador = new ChatAdapter();
@@ -80,15 +107,14 @@ public class ChatFamiliaActivity extends AppCompatActivity {
         lista.setAdapter(adaptador);
 
         modelo.getMensagens().observe(this, mensagens -> {
-            // O membro local pode ser criado numa thread de fundo logo a seguir
-            // ao ecrã de Entrada, por isso o id é relido aqui e não só no arranque.
-            adaptador.setMeuId(modelo.getMeuId());
+            long meuId = modelo.getMeuId();
+            adaptador.setMeuId(meuId);
             adaptador.submeter(mensagens);
             if (mensagens != null && !mensagens.isEmpty()) {
-                // post() evita mexer na lista enquanto ela está a calcular o layout
                 lista.post(() -> lista.scrollToPosition(adaptador.getItemCount() - 1));
                 for (MensagemComAutor item : mensagens) {
-                    if (item.mensagem != null && !item.mensagem.isLida()) {
+                    if (item.mensagem != null && !item.mensagem.isLida()
+                            && item.mensagem.getAutorId() != meuId) {
                         modelo.marcarComoLido();
                         break;
                     }
@@ -96,8 +122,13 @@ public class ChatFamiliaActivity extends AppCompatActivity {
             }
         });
 
-        // ---------- Subtítulo com quem está na conversa ----------
-        modelo.getRede().observe(this, membros -> tvMembros.setText(descreverRede(membros)));
+        // ---------- Subtítulo e gestão do grupo ----------
+        modelo.getRede().observe(this, membros -> {
+            tvMembros.setText(descreverRede(membros));
+            if (modelo.isCuidador()) {
+                desenharListaGestaoGrupo(membros);
+            }
+        });
 
         // ---------- Botões ----------
         findViewById(R.id.btnVoltarChat).setOnClickListener(v -> finish());
@@ -119,8 +150,98 @@ public class ChatFamiliaActivity extends AppCompatActivity {
 
         findViewById(R.id.btnVozChat).setOnClickListener(v -> iniciarDitadoVoz());
 
-        // Ao abrir o chat, as mensagens deixam de estar por ler
+        // Ao abrir o chat, as mensagens de outros membros deixam de estar por ler
         modelo.marcarComoLido();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        NotificacoesChat.setChatAberto(true);
+        NotificacoesChat.cancelar(this);
+        adaptador.setMeuId(modelo.getMeuId());
+        modelo.marcarComoLido();
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        NotificacoesChat.setChatAberto(false);
+    }
+
+    private void desenharListaGestaoGrupo(List<Membro> membros) {
+        llMembrosGrupo.removeAllViews();
+        long meuId = modelo.getMeuId();
+        List<Membro> removiveis = new ArrayList<>();
+        if (membros != null) {
+            for (Membro m : membros) {
+                if (m.getId() != meuId && m.getPapel() != PapelMembro.IDOSO) {
+                    removiveis.add(m);
+                }
+            }
+        }
+
+        if (removiveis.isEmpty()) {
+            TextView vazio = new TextView(this);
+            vazio.setText("Não há outras pessoas no grupo para remover.");
+            vazio.setTextColor(ContextCompat.getColor(this, R.color.vital_gray));
+            vazio.setTextSize(14f);
+            llMembrosGrupo.addView(vazio);
+            return;
+        }
+
+        int navy = ContextCompat.getColor(this, R.color.vital_navy);
+        int vermelho = ContextCompat.getColor(this, R.color.vital_red);
+        int branco = ContextCompat.getColor(this, R.color.white);
+
+        for (Membro membro : removiveis) {
+            LinearLayout linha = new LinearLayout(this);
+            linha.setOrientation(LinearLayout.HORIZONTAL);
+            linha.setGravity(Gravity.CENTER_VERTICAL);
+            linha.setPadding(0, dp(4), 0, dp(4));
+
+            TextView tvPessoa = new TextView(this);
+            String label = membro.getPapel() != null
+                    ? membro.getNome() + " · " + membro.getPapel().getEtiqueta()
+                    : membro.getNome();
+            tvPessoa.setText(label);
+            tvPessoa.setTextColor(navy);
+            tvPessoa.setTextSize(15f);
+            tvPessoa.setTypeface(null, Typeface.BOLD);
+            LinearLayout.LayoutParams lpTexto = new LinearLayout.LayoutParams(
+                    0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+            lpTexto.setMarginEnd(dp(8));
+            tvPessoa.setLayoutParams(lpTexto);
+
+            MaterialButton btnRemover = new MaterialButton(this);
+            btnRemover.setText("Remover");
+            btnRemover.setAllCaps(false);
+            btnRemover.setTextSize(14f);
+            btnRemover.setTextColor(branco);
+            btnRemover.setBackgroundTintList(ColorStateList.valueOf(vermelho));
+            btnRemover.setInsetTop(0);
+            btnRemover.setInsetBottom(0);
+            btnRemover.setMinHeight(dp(40));
+            btnRemover.setCornerRadius(dp(10));
+            btnRemover.setOnClickListener(v -> confirmarRemocaoDoGrupo(membro));
+
+            linha.addView(tvPessoa);
+            linha.addView(btnRemover);
+            llMembrosGrupo.addView(linha);
+        }
+    }
+
+    private void confirmarRemocaoDoGrupo(Membro membro) {
+        new AlertDialog.Builder(this)
+                .setTitle("Remover do grupo")
+                .setMessage("Remover " + membro.getNome()
+                        + " do chat da família? As mensagens desta pessoa serão apagadas e deixará de participar no grupo.")
+                .setNegativeButton("Cancelar", null)
+                .setPositiveButton("Remover", (d, w) -> {
+                    modelo.removerDoGrupo(membro);
+                    Toast.makeText(this, membro.getNome() + " removido do grupo.", Toast.LENGTH_SHORT).show();
+                })
+                .show();
     }
 
     private void iniciarDitadoVoz() {
@@ -138,13 +259,7 @@ public class ChatFamiliaActivity extends AppCompatActivity {
         }
     }
 
-    @Override
-    protected void onResume() {
-        super.onResume();
-        adaptador.setMeuId(modelo.getMeuId());
-    }
-
-    /** Subtítulo do cabeçalho: "Filha, Neto, Enfermeiro" ou o estado da ligação. */
+    /** Subtítulo do cabeçalho: "Ana, Tiago · K7M9P2" ou o estado da ligação. */
     private String descreverRede(List<Membro> membros) {
         if (!modelo.temFamilia()) {
             return "Só neste telemóvel · sem código de família";
@@ -159,5 +274,9 @@ public class ChatFamiliaActivity extends AppCompatActivity {
             return "Família " + modelo.getCodigoFamilia();
         }
         return String.join(", ", nomes) + " · " + modelo.getCodigoFamilia();
+    }
+
+    private int dp(int valor) {
+        return Math.round(valor * getResources().getDisplayMetrics().density);
     }
 }

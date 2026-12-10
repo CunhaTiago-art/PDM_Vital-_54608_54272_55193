@@ -62,7 +62,7 @@
                 android:textColor="@color/vital_gray"
                 android:textSize="17sp" />
 
-            <!-- Cartão de acesso rápido (visível apenas se já existir sessão guardada) -->
+            <!-- Cartão de acesso rápido com os perfis guardados (Idoso e Cuidador) + código de família -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/cardContinuarSessao"
                 android:layout_width="match_parent"
@@ -85,9 +85,19 @@
                         android:id="@+id/tvResumoSessao"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="Sessão anterior: Maria (Idoso)"
+                        android:text="Perfis guardados"
                         android:textColor="@color/vital_navy"
                         android:textSize="17sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tvCodigoFamiliaLogin"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:text="Código da família: —"
+                        android:textColor="@color/vital_green"
+                        android:textSize="15sp"
                         android:textStyle="bold" />
 
                     <com.google.android.material.button.MaterialButton
@@ -99,12 +109,33 @@
                         android:insetTop="0dp"
                         android:insetBottom="0dp"
                         android:minHeight="52dp"
-                        android:text="Continuar como Maria →"
+                        android:text="Entrar como Maria (Idoso) →"
                         android:textAllCaps="false"
                         android:textColor="@color/white"
-                        android:textSize="18sp"
+                        android:textSize="17sp"
                         android:textStyle="bold"
+                        android:visibility="gone"
                         app:cornerRadius="12dp" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnContinuarCuidador"
+                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:backgroundTint="@color/white"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:minHeight="52dp"
+                        android:text="Entrar como Cuidador →"
+                        android:textAllCaps="false"
+                        android:textColor="@color/vital_navy"
+                        android:textSize="17sp"
+                        android:textStyle="bold"
+                        android:visibility="gone"
+                        app:cornerRadius="12dp"
+                        app:strokeColor="@color/vital_navy"
+                        app:strokeWidth="2dp" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 

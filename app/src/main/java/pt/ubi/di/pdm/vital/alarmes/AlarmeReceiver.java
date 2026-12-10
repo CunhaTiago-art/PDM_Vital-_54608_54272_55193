@@ -13,18 +13,14 @@ import pt.ubi.di.pdm.vital.data.model.TomaDeHoje;
 
 /**
  * Chamado pelo AlarmManager à hora de uma toma.
- *
- * 1. Garante que há tomas geradas para os próximos dias, mesmo que a app não
- *    seja aberta há muito tempo (sem isto os alarmes acabavam ao fim de 14 dias).
- * 2. Mostra uma notificação por cada toma pendente entre a hora marcada e agora.
- * 3. Agenda o alarme da toma seguinte.
+ * Mostra as notificações pendentes no intervalo e encadeia o alarme seguinte.
  */
 public class AlarmeReceiver extends BroadcastReceiver {
 
     private static final String TAG = "AlarmeReceiver";
-
-    /** Folga para trás, para não perder uma toma marcada no mesmo minuto. */
     private static final long FOLGA_MS = 60 * 1000L;
+    /** Só volta a gerar o calendário de 14 dias quando restarem menos de 3 dias. */
+    private static final long MARGEM_REGENERACAO_MS = 3L * 24 * 60 * 60 * 1000L;
 
     @Override
     public void onReceive(Context contexto, Intent intent) {
@@ -32,13 +28,14 @@ public class AlarmeReceiver extends BroadcastReceiver {
         long agora = System.currentTimeMillis();
         long momento = intent.getLongExtra(AgendadorAlarmes.EXTRA_MOMENTO, agora);
 
-        // A leitura à base de dados não pode ser feita na thread principal;
-        // goAsync() mantém o receiver vivo até ela terminar.
         PendingResult pendente = goAsync();
         AppDatabase.EXECUTOR.execute(() -> {
             try {
                 AppDatabase bd = AppDatabase.getInstance(app);
-                GeradorDeTomas.gerar(bd);
+                Long ultimaGerada = bd.registoTomaDao().obterUltimaDataGerada();
+                if (ultimaGerada == null || ultimaGerada < agora + MARGEM_REGENERACAO_MS) {
+                    GeradorDeTomas.gerar(bd);
+                }
 
                 long fim = Math.max(System.currentTimeMillis(), momento);
                 long inicio = momento - FOLGA_MS;

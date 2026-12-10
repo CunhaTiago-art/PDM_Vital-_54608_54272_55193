@@ -21,7 +21,6 @@ import androidx.lifecycle.ViewModelProvider;
 import com.google.android.material.button.MaterialButton;
 
 import java.io.File;
-import java.time.DayOfWeek;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -31,19 +30,12 @@ import pt.ubi.di.pdm.vital.data.model.Medicamento;
 import pt.ubi.di.pdm.vital.data.model.MedicamentoComHorarios;
 import pt.ubi.di.pdm.vital.ui.caixa.CaixaViewModel;
 import pt.ubi.di.pdm.vital.util.DataUtil;
-import pt.ubi.di.pdm.vital.util.DiasSemana;
 import pt.ubi.di.pdm.vital.util.Doses;
 import pt.ubi.di.pdm.vital.util.EnquadramentoEcra;
 import pt.ubi.di.pdm.vital.util.FotosUtil;
 import pt.ubi.di.pdm.vital.util.SeletorHoraDialog;
 
-/**
- * Formulário de medicamento, usado para criar e para editar.
- *
- * Os horários são uma lista dinâmica de chips: cada um é um minuto do dia,
- * e tocar num remove-o. Os dias da semana saem dos sete interruptores e são
- * convertidos na máscara de bits que a base de dados guarda.
- */
+/** Formulário para criar ou editar um medicamento, os seus horários e dias da semana. */
 public class AdicionarRemedioActivity extends AppCompatActivity {
 
     /** Chave do Intent com o id do medicamento a editar; ausente significa novo. */
@@ -75,6 +67,7 @@ public class AdicionarRemedioActivity extends AppCompatActivity {
     private View tvFotoPlaceholder;
     private MaterialButton btnEscolherFoto;
     private String fotoUriAtual;
+    private String fotoUriOriginal;
     private File ficheiroFotoCamara;
 
     private final ActivityResultLauncher<Uri> lancarCamara =
@@ -129,17 +122,8 @@ public class AdicionarRemedioActivity extends AppCompatActivity {
                 findViewById(R.id.tbSex), findViewById(R.id.tbSab),
                 findViewById(R.id.tbDom)};
 
-        // O chip do layout é só um exemplo de desenho; os reais são criados aqui.
         chips.removeAllViews();
 
-        // ---------- Rodar o ecrã não pode perder o formulário ----------
-        // O nome e os dias da semana são views com id e voltam sozinhos. A
-        // dose, as horas das tomas e a foto são campos Java: sem isto, rodar o
-        // telemóvel apagava as horas que a pessoa acabou de acrescentar.
-        //
-        // O jaCarregado também vai no Bundle, e é o mais importante: se voltasse
-        // a false, o observador de carregarExistente() lia outra vez da base de
-        // dados e escrevia por cima das alterações ainda não gravadas.
         if (savedInstanceState != null) {
             quantidade = savedInstanceState.getDouble(ESTADO_QUANTIDADE, quantidade);
             jaCarregado = savedInstanceState.getBoolean(ESTADO_CARREGADO, false);
@@ -183,9 +167,6 @@ public class AdicionarRemedioActivity extends AppCompatActivity {
             btnSuspender.setOnClickListener(v -> confirmarSuspensao());
             carregarExistente();
         } else if (savedInstanceState == null) {
-            // Um medicamento novo começa com uma hora sugerida, para o ecrã
-            // não ficar vazio e sem indicação do que fazer. Só na primeira vez:
-            // depois de rodar, as horas vêm do Bundle e esta voltaria a entrar.
             minutos.add(8 * 60);
             desenharChips();
         }
@@ -224,7 +205,8 @@ public class AdicionarRemedioActivity extends AppCompatActivity {
             quantidade = Math.max(PASSO_DOSE, med.getQuantidadePorToma());
             mostrarQuantidade();
 
-            fotoUriAtual = med.getFotoUri();
+            fotoUriOriginal = med.getFotoUri();
+            fotoUriAtual = fotoUriOriginal;
             atualizarPreviewFoto();
 
             minutos.clear();
@@ -323,6 +305,9 @@ public class AdicionarRemedioActivity extends AppCompatActivity {
         med.setAtivo(true);
 
         modelo.guardar(med, new ArrayList<>(minutos));
+        if (fotoUriOriginal != null && !fotoUriOriginal.equals(fotoUriAtual)) {
+            FotosUtil.apagarFoto(fotoUriOriginal);
+        }
         Toast.makeText(this, "Medicamento guardado.", Toast.LENGTH_SHORT).show();
         finish();
     }
@@ -374,12 +359,7 @@ public class AdicionarRemedioActivity extends AppCompatActivity {
                 .show();
     }
 
-    /**
-     * O campo é único ("Metformina 500 mg") mas a base de dados guarda o nome
-     * e a dosagem em colunas separadas, para poder procurar por nome sem
-     * apanhar a dosagem pelo meio. A última palavra com um número passa a
-     * dosagem; o resto é o nome.
-     */
+    /** Separa nome e dosagem no primeiro dígito (ex.: "Metformina 500 mg" → "Metformina" + "500 mg"). */
     private void separarNomeEDosagem(Medicamento med, String texto) {
         int corte = -1;
         for (int i = 0; i < texto.length(); i++) {
@@ -395,11 +375,5 @@ public class AdicionarRemedioActivity extends AppCompatActivity {
             med.setNome(texto);
             med.setDosagem(null);
         }
-    }
-
-    /** Converte um dia do calendário no índice usado pelos sete interruptores. */
-    @SuppressWarnings("unused")
-    private int indiceDe(DayOfWeek dia) {
-        return DiasSemana.mascaraDe(dia);
     }
 }

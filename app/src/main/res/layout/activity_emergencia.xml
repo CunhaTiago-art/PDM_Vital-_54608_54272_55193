@@ -14,7 +14,7 @@
         android:layout_height="0dp"
         android:layout_marginBottom="16dp"
         android:fillViewport="true"
-        app:layout_constraintBottom_toTopOf="@+id/btnLigar112"
+        app:layout_constraintBottom_toTopOf="@+id/layoutRodapeEmergencia"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent">
@@ -281,30 +281,61 @@
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
+            <!-- Contactos adicionais (3.º, 4.º, ...) -->
+            <LinearLayout
+                android:id="@+id/llContactosAdicionais"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:orientation="vertical" />
+
         </LinearLayout>
     </ScrollView>
 
-    <!-- Botão Fixo em Baixo: Ligar 112 -->
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/btnLigar112"
-        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+    <!-- Rodapé: Ligar 112 (Idoso) ou + Adicionar contacto (Cuidador) -->
+    <FrameLayout
+        android:id="@+id/layoutRodapeEmergencia"
         android:layout_width="0dp"
-        android:insetTop="0dp"
-        android:insetBottom="0dp"
         android:layout_height="wrap_content"
-        android:minHeight="56dp"
-        android:paddingVertical="10dp"
-        android:backgroundTint="@color/white"
-        android:text="Ligar 112"
-        android:textAllCaps="false"
-        android:textColor="@color/vital_red"
-        android:textSize="22sp"
-        android:textStyle="bold"
-        app:cornerRadius="14dp"
-        app:strokeColor="@color/vital_red"
-        app:strokeWidth="2dp"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent" />
+        app:layout_constraintStart_toStartOf="parent">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnLigar112"
+            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+            android:layout_width="match_parent"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:layout_height="wrap_content"
+            android:minHeight="56dp"
+            android:paddingVertical="10dp"
+            android:backgroundTint="@color/white"
+            android:text="Ligar 112"
+            android:textAllCaps="false"
+            android:textColor="@color/vital_red"
+            android:textSize="22sp"
+            android:textStyle="bold"
+            app:cornerRadius="14dp"
+            app:strokeColor="@color/vital_red"
+            app:strokeWidth="2dp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnAdicionarContacto"
+            android:layout_width="match_parent"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:layout_height="wrap_content"
+            android:minHeight="58dp"
+            android:paddingVertical="10dp"
+            android:backgroundTint="@color/vital_green"
+            android:text="+  Adicionar contacto"
+            android:textAllCaps="false"
+            android:textColor="@color/white"
+            android:textSize="20sp"
+            android:textStyle="bold"
+            android:visibility="gone"
+            app:cornerRadius="14dp" />
+    </FrameLayout>
 
 </androidx.constraintlayout.widget.ConstraintLayout>

@@ -7,13 +7,7 @@ import android.util.Log;
 
 import pt.ubi.di.pdm.vital.data.AppDatabase;
 
-/**
- * Volta a pôr o alarme depois de o telemóvel reiniciar.
- *
- * O AlarmManager esquece todos os alarmes quando o aparelho desliga, e também
- * quando a app é atualizada ou a hora/fuso do sistema muda. Sem este receiver,
- * os lembretes paravam até o idoso voltar a abrir a app.
- */
+/** Repõe os alarmes após reinício do telemóvel, atualização da app ou mudança de hora. */
 public class ArranqueReceiver extends BroadcastReceiver {
 
     @Override
@@ -22,7 +16,7 @@ public class ArranqueReceiver extends BroadcastReceiver {
         PendingResult pendente = goAsync();
         AppDatabase.EXECUTOR.execute(() -> {
             try {
-                AgendadorAlarmes.reagendarAgora(app);
+                AgendadorAlarmes.forcarReagendamentoAgora(app);
             } catch (Exception e) {
                 Log.e("ArranqueReceiver", "Falha ao reagendar depois de " + intent.getAction(), e);
             } finally {

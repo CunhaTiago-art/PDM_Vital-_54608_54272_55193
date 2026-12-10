@@ -4,6 +4,9 @@ import android.content.Context;
 import android.content.SharedPreferences;
 
 import java.security.SecureRandom;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.Set;
 
 import pt.ubi.di.pdm.vital.data.model.PapelMembro;
 
@@ -31,6 +34,20 @@ public class SessionManager {
     private static final String MEMBRO_ID = "membro_id";
     private static final String UID_REMOTO = "uid_remoto";
     private static final String CODIGO_FAMILIA = "codigo_familia";
+
+    // Preferências locais de alertas neste telemóvel (mantidas ao trocar de perfil)
+    private static final String NOTIFICACOES_ATIVAS = "notificacoes_ativas";
+    private static final String ALARME_ECRA_INTEIRO_ATIVO = "alarme_ecra_inteiro_ativo";
+
+    // Identidade partilhada dos perfis (Idoso e Cuidador) e controlo do grupo de chat
+    private static final String NOME_IDOSO = "nome_idoso";
+    private static final String DESCRICAO_IDOSO = "descricao_idoso";
+    private static final String NOME_CUIDADOR = "nome_cuidador";
+    private static final String DESCRICAO_CUIDADOR = "descricao_cuidador";
+    private static final String PERFIL_ATUALIZADO_EM = "perfil_atualizado_em";
+    private static final String UIDS_BLOQUEADOS_CHAT = "uids_bloqueados_chat";
+    private static final String ULTIMA_MSG_NOTIFICADA_IDOSO = "ultima_msg_notificada_idoso";
+    private static final String ULTIMA_MSG_NOTIFICADA_CUIDADOR = "ultima_msg_notificada_cuidador";
 
     /** Caracteres do código de família: sem I, O, 0 e 1, que se confundem a ler. */
     private static final String ALFABETO = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -62,7 +79,103 @@ public class SessionManager {
     }
 
     public void guardarPerfil(String nome, String perfil) {
-        prefs.edit().putString(NOME, nome).putString(PERFIL, perfil).apply();
+        SharedPreferences.Editor editor = prefs.edit()
+                .putString(NOME, nome)
+                .putString(PERFIL, perfil);
+        if (nome != null && !nome.trim().isEmpty()) {
+            if ("Idoso".equalsIgnoreCase(perfil)) {
+                editor.putString(NOME_IDOSO, nome.trim());
+            } else {
+                editor.putString(NOME_CUIDADOR, nome.trim());
+            }
+        }
+        editor.apply();
+    }
+
+    // ---------- Nomes e descrições do Idoso e do Cuidador ----------
+
+    public String getNomeIdoso() {
+        return prefs.getString(NOME_IDOSO, null);
+    }
+
+    public void atualizarNomeIdoso(String nome) {
+        String limpo = nome == null ? null : nome.trim();
+        SharedPreferences.Editor editor = prefs.edit().putString(NOME_IDOSO, limpo);
+        if (isIdoso() && limpo != null && !limpo.isEmpty()) {
+            editor.putString(NOME, limpo);
+        }
+        editor.apply();
+    }
+
+    public String getDescricaoIdoso() {
+        return prefs.getString(DESCRICAO_IDOSO, null);
+    }
+
+    public void setDescricaoIdoso(String descricao) {
+        String limpo = descricao == null ? null : descricao.trim();
+        prefs.edit().putString(DESCRICAO_IDOSO, limpo == null || limpo.isEmpty() ? null : limpo).apply();
+    }
+
+    public String getNomeCuidador() {
+        return prefs.getString(NOME_CUIDADOR, null);
+    }
+
+    public void atualizarNomeCuidador(String nome) {
+        String limpo = nome == null ? null : nome.trim();
+        SharedPreferences.Editor editor = prefs.edit().putString(NOME_CUIDADOR, limpo);
+        if (!isIdoso() && limpo != null && !limpo.isEmpty()) {
+            editor.putString(NOME, limpo);
+        }
+        editor.apply();
+    }
+
+    public String getDescricaoCuidador() {
+        return prefs.getString(DESCRICAO_CUIDADOR, null);
+    }
+
+    public void setDescricaoCuidador(String descricao) {
+        String limpo = descricao == null ? null : descricao.trim();
+        prefs.edit().putString(DESCRICAO_CUIDADOR, limpo == null || limpo.isEmpty() ? null : limpo).apply();
+    }
+
+    public long getPerfilAtualizadoEm() {
+        return prefs.getLong(PERFIL_ATUALIZADO_EM, 0L);
+    }
+
+    public void setPerfilAtualizadoEm(long timestamp) {
+        prefs.edit().putLong(PERFIL_ATUALIZADO_EM, timestamp).apply();
+    }
+
+    // ---------- Pessoas removidas do grupo de chat ----------
+
+    public Set<String> getUidsBloqueadosChat() {
+        Set<String> guardados = prefs.getStringSet(UIDS_BLOQUEADOS_CHAT, null);
+        return guardados == null ? Collections.emptySet() : new HashSet<>(guardados);
+    }
+
+    public void bloquearUidChat(String uid) {
+        if (uid == null || uid.trim().isEmpty()) {
+            return;
+        }
+        Set<String> atual = new HashSet<>(getUidsBloqueadosChat());
+        atual.add(uid.trim());
+        prefs.edit().putStringSet(UIDS_BLOQUEADOS_CHAT, atual).apply();
+    }
+
+    public boolean isUidBloqueadoChat(String uid) {
+        return uid != null && getUidsBloqueadosChat().contains(uid.trim());
+    }
+
+    // ---------- Controlo da última mensagem de chat notificada ----------
+
+    public long getUltimaMensagemNotificada() {
+        String chave = isIdoso() ? ULTIMA_MSG_NOTIFICADA_IDOSO : ULTIMA_MSG_NOTIFICADA_CUIDADOR;
+        return prefs.getLong(chave, 0L);
+    }
+
+    public void setUltimaMensagemNotificada(long mensagemId) {
+        String chave = isIdoso() ? ULTIMA_MSG_NOTIFICADA_IDOSO : ULTIMA_MSG_NOTIFICADA_CUIDADOR;
+        prefs.edit().putLong(chave, mensagemId).apply();
     }
 
     // ---------- Membro correspondente na base de dados ----------
@@ -115,6 +228,24 @@ public class SessionManager {
             sb.append(ALFABETO.charAt(aleatorio.nextInt(ALFABETO.length())));
         }
         return sb.toString();
+    }
+
+    // ---------- Preferências de alertas ----------
+
+    public boolean isNotificacoesAtivas() {
+        return prefs.getBoolean(NOTIFICACOES_ATIVAS, true);
+    }
+
+    public void setNotificacoesAtivas(boolean ativas) {
+        prefs.edit().putBoolean(NOTIFICACOES_ATIVAS, ativas).apply();
+    }
+
+    public boolean isAlarmeEcraInteiroAtivo() {
+        return prefs.getBoolean(ALARME_ECRA_INTEIRO_ATIVO, true);
+    }
+
+    public void setAlarmeEcraInteiroAtivo(boolean ativo) {
+        prefs.edit().putBoolean(ALARME_ECRA_INTEIRO_ATIVO, ativo).apply();
     }
 
     /** Apaga a sessão sem tocar nos dados clínicos guardados no Room. */
