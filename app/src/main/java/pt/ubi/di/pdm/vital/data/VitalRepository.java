@@ -766,6 +766,17 @@ public class VitalRepository {
     public void prepararSessao(Resultado<Long> resultado) {
         executar("preparar a sessão", () -> {
             long id = sessao.getMembroId();
+
+            // O id guardado pode já não existir. As preferências vão no backup
+            // automático do Android, a base de dados não (ver res/xml/), por isso
+            // num telemóvel restaurado o membro_id volta a apontar para uma linha
+            // que a base de dados semeada de novo não tem. Sem esta verificação,
+            // a pessoa ficava a ser outro membro, ou as mensagens ficavam com um
+            // autor inexistente. Também cobre dados da app limpos à mão.
+            if (id != 0 && membroDao.obterPorId(id) == null) {
+                id = 0;
+            }
+
             if (id == 0) {
                 id = garantirMembroLocal();
                 if (id != 0) {
