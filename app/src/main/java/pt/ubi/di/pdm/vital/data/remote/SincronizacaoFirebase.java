@@ -489,11 +489,12 @@ public class SincronizacaoFirebase {
                 sessao.setCodigoFamilia(null);
                 return;
             }
+            // Bloquear basta: a linha do membro FICA na base de dados.
+            // Apagá-la levava atrás, por CASCADE, as mensagens, as notas e as
+            // dúvidas da pessoa — e as respostas que os outros lhe deram, que
+            // não são dela. Quem está bloqueado deixa de ser mostrado no
+            // observarRedeDeApoioAtiva() do repositório.
             sessao.bloquearUidChat(uidRemovido);
-            Membro membro = membroDao.obterPorUid(uidRemovido);
-            if (membro != null && membro.getPapel() != PapelMembro.IDOSO) {
-                membroDao.apagar(membro);
-            }
         } catch (Exception e) {
             Log.e(TAG, "Falha ao aplicar remoção remota", e);
         }

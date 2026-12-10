@@ -4,7 +4,9 @@ import android.content.Context;
 import android.util.Log;
 
 import androidx.lifecycle.LiveData;
+import androidx.lifecycle.Transformations;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
@@ -479,6 +481,36 @@ public class VitalRepository {
         return membroDao.observarRedeDeApoio();
     }
 
+    /**
+     * A rede de apoio sem quem foi removido do grupo do chat.
+     *
+     * A remoção já não apaga a linha do membro, porque apagá-la levava atrás,
+     * por CASCADE, conteúdo que não é só da pessoa removida. O membro continua
+     * na base de dados e é aqui que deixa de aparecer.
+     *
+     * A lista de bloqueados vive nas preferências, que não são observáveis, por
+     * isso o filtro só se aplica quando esta lista voltar a emitir ou quando o
+     * ecrã for reaberto. Para uma remoção, que acontece uma vez, chega.
+     *
+     * O ecrã Comunidade usa de propósito o observarRedeDeApoio() sem filtro:
+     * é onde a rede se gere, e esconder lá a pessoa deixava uma linha invisível
+     * que ninguém conseguiria apagar.
+     */
+    public LiveData<List<Membro>> observarRedeDeApoioAtiva() {
+        return Transformations.map(membroDao.observarRedeDeApoio(), membros -> {
+            if (membros == null) {
+                return null;
+            }
+            List<Membro> visiveis = new ArrayList<>();
+            for (Membro membro : membros) {
+                if (!sessao.isUidBloqueadoChat(membro.getUidRemoto())) {
+                    visiveis.add(membro);
+                }
+            }
+            return visiveis;
+        });
+    }
+
     public LiveData<Membro> observarIdoso() {
         return membroDao.observarIdoso();
     }
@@ -613,11 +645,18 @@ public class VitalRepository {
         executar("remover membro do grupo do chat", () -> {
             String uid = membro.getUidRemoto();
             String nome = membro.getNome();
-            if (uid != null && !uid.trim().isEmpty()) {
-                sessao.bloquearUidChat(uid);
-                notificarRemocaoMembro(uid, nome);
+            if (uid == null || uid.trim().isEmpty()) {
+                // Membro criado neste telemóvel que nunca chegou à nuvem: não há
+                // uid para bloquear, por isso a única remoção possível é apagar a
+                // linha. Sem conteúdo sincronizado, nada vem de volta depois.
+                membroDao.apagar(membro);
+                return;
             }
-            membroDao.apagar(membro);
+            sessao.bloquearUidChat(uid);
+            notificarRemocaoMembro(uid, nome);
+            // Sem membroDao.apagar(): ver observarRedeDeApoioAtiva(). Quem quer
+            // apagar a pessoa e o que ela escreveu usa o "Remover membro" da
+            // Comunidade, que avisa do que vai desaparecer.
         });
     }
 

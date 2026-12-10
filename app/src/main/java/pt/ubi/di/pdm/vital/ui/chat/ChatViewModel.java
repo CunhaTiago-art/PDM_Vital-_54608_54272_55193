@@ -34,7 +34,7 @@ public class ChatViewModel extends AndroidViewModel {
         repositorio = VitalApp.obterRepositorio(aplicacao);
         sessao = repositorio.getSessao();
         mensagens = repositorio.observarConversa();
-        rede = repositorio.observarRedeDeApoio();
+        rede = repositorio.observarRedeDeApoioAtiva();
     }
 
     public LiveData<List<MensagemComAutor>> getMensagens() {

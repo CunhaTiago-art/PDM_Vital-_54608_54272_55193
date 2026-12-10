@@ -235,7 +235,8 @@ public class ChatFamiliaActivity extends AppCompatActivity {
         new AlertDialog.Builder(this)
                 .setTitle("Remover do grupo")
                 .setMessage("Remover " + membro.getNome()
-                        + " do chat da família? As mensagens desta pessoa serão apagadas e deixará de participar no grupo.")
+                        + " do chat da família? Deixa de participar no grupo, mas as mensagens"
+                        + " e as dúvidas que já escreveu ficam na conversa.")
                 .setNegativeButton("Cancelar", null)
                 .setPositiveButton("Remover", (d, w) -> {
                     modelo.removerDoGrupo(membro);

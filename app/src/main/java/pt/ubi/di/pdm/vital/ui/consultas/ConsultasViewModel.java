@@ -29,7 +29,7 @@ public class ConsultasViewModel extends AndroidViewModel {
         proxima = repositorio.observarProximaConsultaDetalhada();
         futuras = repositorio.observarConsultasFuturasDetalhadas();
         passadas = repositorio.observarConsultasPassadasDetalhadas();
-        rede = repositorio.observarRedeDeApoio();
+        rede = repositorio.observarRedeDeApoioAtiva();
     }
 
     public LiveData<ConsultaComAcompanhante> getProxima() {
