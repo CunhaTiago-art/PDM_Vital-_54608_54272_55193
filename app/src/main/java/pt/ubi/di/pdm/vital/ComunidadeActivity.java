@@ -315,7 +315,7 @@ public class ComunidadeActivity extends AppCompatActivity {
         }
 
         if (sessao.temFamilia()) {
-            tvCodigoFamilia.setText("Código da família: " + sessao.getCodigoFamilia());
+            tvCodigoFamilia.setText("Família: " + sessao.getEtiquetaFamilia());
         } else {
             tvCodigoFamilia.setText(modoCuidador
                     ? "Código da família: Não definido (toque para configurar)"
@@ -620,10 +620,22 @@ public class ComunidadeActivity extends AppCompatActivity {
         container.setPadding(pad, dp(12), pad, 0);
 
         TextView tvInfo = new TextView(this);
-        tvInfo.setText("Partilhe este código para ligar outros telemóveis ao chat, ajuda e identificação da família.");
+        tvInfo.setText("O nome é só para ver no ecrã. O código é o que liga os telemóveis "
+                + "ao chat, à ajuda e à identificação da família - é esse que se partilha.");
         tvInfo.setTextColor(ContextCompat.getColor(this, R.color.vital_gray));
         tvInfo.setTextSize(15f);
         container.addView(tvInfo);
+
+        EditText etNomeFamilia = new EditText(this);
+        etNomeFamilia.setHint("Nome da família (ex.: Os Silvas)");
+        etNomeFamilia.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
+        etNomeFamilia.setTextSize(20f);
+        etNomeFamilia.setText(sessao.getNomeFamilia());
+        LinearLayout.LayoutParams lpNome = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lpNome.topMargin = dp(12);
+        etNomeFamilia.setLayoutParams(lpNome);
+        container.addView(etNomeFamilia);
 
         LinearLayout linha = new LinearLayout(this);
         linha.setOrientation(LinearLayout.HORIZONTAL);
@@ -656,7 +668,7 @@ public class ComunidadeActivity extends AppCompatActivity {
         container.addView(linha);
 
         new AlertDialog.Builder(this)
-                .setTitle("Código da família")
+                .setTitle("Família")
                 .setView(container)
                 .setNegativeButton("Cancelar", null)
                 .setNeutralButton("Partilhar código", (d, w) -> {
@@ -664,6 +676,7 @@ public class ComunidadeActivity extends AppCompatActivity {
                     if (codigo.isEmpty()) {
                         codigo = SessionManager.gerarCodigoFamilia();
                     }
+                    sessao.setNomeFamilia(etNomeFamilia.getText().toString());
                     ((VitalApp) getApplication()).getSincronizacao().entrarNaFamilia(codigo);
                     atualizarCartaoIdentificacao();
                     Intent partilha = new Intent(Intent.ACTION_SEND);
@@ -678,9 +691,11 @@ public class ComunidadeActivity extends AppCompatActivity {
                         Toast.makeText(this, "Indique ou gere um código.", Toast.LENGTH_SHORT).show();
                         return;
                     }
+                    sessao.setNomeFamilia(etNomeFamilia.getText().toString());
                     ((VitalApp) getApplication()).getSincronizacao().entrarNaFamilia(codigo);
                     atualizarCartaoIdentificacao();
-                    Toast.makeText(this, "Ligado à família " + codigo + ".", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(this, "Ligado à família " + sessao.getEtiquetaFamilia() + ".",
+                            Toast.LENGTH_SHORT).show();
                 })
                 .show();
     }

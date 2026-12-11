@@ -5,6 +5,8 @@ import android.app.Application;
 import androidx.annotation.NonNull;
 import androidx.lifecycle.AndroidViewModel;
 import androidx.lifecycle.LiveData;
+import androidx.lifecycle.MutableLiveData;
+import androidx.lifecycle.Transformations;
 
 import java.util.List;
 
@@ -25,6 +27,9 @@ public class MetricasViewModel extends AndroidViewModel {
 
     private final VitalRepository repositorio;
 
+    /** null = sem filtro. Vive aqui e não na Activity para sobreviver à rotação. */
+    private final MutableLiveData<TipoMetrica> filtro = new MutableLiveData<>(null);
+
     private final LiveData<List<MetricaSaude>> todas;
     private final LiveData<MetricaSaude> ultimoBatimento;
     private final LiveData<MetricaSaude> ultimoOxigenio;
@@ -35,7 +40,10 @@ public class MetricasViewModel extends AndroidViewModel {
         super(aplicacao);
         repositorio = VitalApp.obterRepositorio(aplicacao);
 
-        todas = repositorio.observarMetricas();
+        // Mudar o filtro troca a consulta; o SQL faz o trabalho, não o Java.
+        todas = Transformations.switchMap(filtro, tipo -> tipo == null
+                ? repositorio.observarMetricas()
+                : repositorio.observarMetricasPorTipo(tipo));
         ultimoBatimento = repositorio.observarUltimaMetrica(TipoMetrica.BATIMENTO);
         ultimoOxigenio = repositorio.observarUltimaMetrica(TipoMetrica.OXIGENIO);
         passosDeHoje = repositorio.observarTotalDeHoje(TipoMetrica.PASSOS);
@@ -44,6 +52,17 @@ public class MetricasViewModel extends AndroidViewModel {
 
     public LiveData<List<MetricaSaude>> getTodas() {
         return todas;
+    }
+
+    public TipoMetrica getFiltro() {
+        return filtro.getValue();
+    }
+
+    /** tipo a null mostra tudo. */
+    public void filtrar(TipoMetrica tipo) {
+        if (tipo != filtro.getValue()) {
+            filtro.setValue(tipo);
+        }
     }
 
     public LiveData<MetricaSaude> getUltimoBatimento() {

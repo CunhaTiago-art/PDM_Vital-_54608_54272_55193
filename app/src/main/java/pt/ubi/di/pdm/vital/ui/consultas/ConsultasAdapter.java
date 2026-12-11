@@ -25,15 +25,25 @@ public class ConsultasAdapter extends RecyclerView.Adapter<ConsultasAdapter.Cart
         void aoApagar(Consulta consulta);
     }
 
+    public interface AoEditar {
+        void aoEditar(Consulta consulta);
+    }
+
     private final List<ConsultaComAcompanhante> consultas = new ArrayList<>();
     private final AoApagar aoApagar;
+    private final AoEditar aoEditar;
 
     public ConsultasAdapter() {
-        this(null);
+        this(null, null);
     }
 
     public ConsultasAdapter(AoApagar aoApagar) {
+        this(aoApagar, null);
+    }
+
+    public ConsultasAdapter(AoApagar aoApagar, AoEditar aoEditar) {
         this.aoApagar = aoApagar;
+        this.aoEditar = aoEditar;
     }
 
     public void submeter(List<ConsultaComAcompanhante> novas) {
@@ -76,6 +86,13 @@ public class ConsultasAdapter extends RecyclerView.Adapter<ConsultasAdapter.Cart
                 + " · " + DataUtil.formatarHora(consulta.getDataHora()));
         holder.tipo.setText(consulta.getEspecialidade());
         holder.detalhe.setText(descrever(item));
+
+        // Tocar no cartão abre a consulta para editar, quando quem usa o
+        // adaptador quiser isso. Sem callback, o cartão não reage ao toque.
+        holder.itemView.setClickable(aoEditar != null);
+        holder.itemView.setOnClickListener(aoEditar != null
+                ? v -> aoEditar.aoEditar(consulta)
+                : null);
 
         if (holder.btnApagar != null) {
             holder.btnApagar.setVisibility(aoApagar != null ? View.VISIBLE : View.GONE);

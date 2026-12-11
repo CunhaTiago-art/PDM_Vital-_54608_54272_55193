@@ -243,7 +243,15 @@ public class EmergenciaActivity extends AppCompatActivity {
 
         btnLigarPrincipal.setOnClickListener(v -> ligar(numeroPrincipal));
         btnLigarSecundario.setOnClickListener(v -> ligar(numeroSegundo));
-        btnLigar112.setOnClickListener(v -> ligar("112"));
+        // O 112 pede confirmação. O botão é grande e está no ecrã principal da
+        // Emergência, de propósito, para ser fácil de acertar em pânico - e por
+        // isso mesmo também é fácil de tocar sem querer.
+        btnLigar112.setOnClickListener(v -> new AlertDialog.Builder(this)
+                .setTitle("Chamada de emergência")
+                .setMessage("Está a ligar para o 112. Tem a certeza?")
+                .setNegativeButton("Cancelar", null)
+                .setPositiveButton("Sim, ligar", (d, w) -> ligar("112"))
+                .show());
         findViewById(R.id.btnVoltarEmergencia).setOnClickListener(v -> finish());
     }
 

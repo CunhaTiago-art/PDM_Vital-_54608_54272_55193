@@ -3,7 +3,9 @@ package pt.ubi.di.pdm.vital;
 import android.app.DatePickerDialog;
 import android.content.res.ColorStateList;
 import android.os.Bundle;
+import android.view.View;
 import android.widget.EditText;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
@@ -32,6 +34,9 @@ import pt.ubi.di.pdm.vital.util.SeletorHoraDialog;
 /** Formulário "Marcar consulta". Grava na base de dados e volta atrás. */
 public class MarcarConsultaActivity extends AppCompatActivity {
 
+    /** Id da consulta a editar. Ausente ou 0 significa marcar uma nova. */
+    public static final String EXTRA_CONSULTA_ID = "consultaId";
+
     private static final int LEMBRETE_HORA = 60;
     private static final int LEMBRETE_DIA = 1440;
     private static final int LEMBRETE_SEMANA = 10080;
@@ -46,10 +51,20 @@ public class MarcarConsultaActivity extends AppCompatActivity {
     private static final String ESTADO_ACOMPANHANTE = "acompanhante";
     private static final String ESTADO_BOTAO = "botaoAcompanhante";
     private static final String ESTADO_ETIQUETA_OUTRO = "etiquetaOutro";
+    private static final String ESTADO_CARREGADO = "jaCarregado";
     /** Valor no Bundle para "ninguem escolhido", porque o Bundle nao guarda null. */
     private static final long SEM_ACOMPANHANTE = -1L;
 
     private ConsultasViewModel modelo;
+
+    private long consultaId;
+    /** Estado e data originais, para editar não perder o que não se mexeu. */
+    private EstadoConsulta estadoExistente;
+    private long dataHoraOriginal;
+    /** Campos que este formulário não mostra e que editar não pode apagar. */
+    private String medicoExistente;
+    private String notasExistentes;
+    private boolean jaCarregado;
 
     private LocalDate dataEscolhida = LocalDate.now().plusDays(1);
     private LocalTime horaEscolhida = LocalTime.of(10, 0);
@@ -73,6 +88,7 @@ public class MarcarConsultaActivity extends AppCompatActivity {
         EnquadramentoEcra.aplicar(this);
 
         modelo = new ViewModelProvider(this).get(ConsultasViewModel.class);
+        consultaId = getIntent().getLongExtra(EXTRA_CONSULTA_ID, 0L);
 
         EditText etEspecialidade = findViewById(R.id.etEspecialidade);
         EditText etData = findViewById(R.id.etDataConsulta);
@@ -97,6 +113,7 @@ public class MarcarConsultaActivity extends AppCompatActivity {
             acompanhanteId = guardado == SEM_ACOMPANHANTE ? null : guardado;
             botaoAcompanhante = botaoPorId(savedInstanceState.getInt(ESTADO_BOTAO, 0));
 
+            jaCarregado = savedInstanceState.getBoolean(ESTADO_CARREGADO, false);
             String etiqueta = savedInstanceState.getString(ESTADO_ETIQUETA_OUTRO);
             if (etiqueta != null) {
                 btnOutro.setText(etiqueta);
@@ -149,8 +166,89 @@ public class MarcarConsultaActivity extends AppCompatActivity {
 
         findViewById(R.id.btnVoltarMarcarConsulta).setOnClickListener(v -> finish());
 
-        findViewById(R.id.btnGuardarConsulta).setOnClickListener(v ->
-                guardar(etEspecialidade, etLocal));
+        // ---------- Marcar ou editar ----------
+        View btnAlterar = findViewById(R.id.btnAlterarSemAvisar);
+        MaterialButton btnGuardar = findViewById(R.id.btnGuardarConsulta);
+
+        if (consultaId != 0) {
+            ((TextView) findViewById(R.id.tvTituloMarcarConsulta)).setText("Editar consulta");
+            btnGuardar.setText("\u2713  ALTERAR E AVISAR\nTODOS");
+            btnAlterar.setVisibility(View.VISIBLE);
+            btnAlterar.setOnClickListener(v -> guardar(etEspecialidade, etLocal, false));
+            carregarExistente(etEspecialidade, etLocal, etData, etHora);
+        }
+
+        btnGuardar.setOnClickListener(v -> guardar(etEspecialidade, etLocal, true));
+    }
+
+    /**
+     * Enche o formulário com a consulta que se vai editar, uma só vez.
+     *
+     * O jaCarregado vai no Bundle: sem ele, rodar o ecrã fazia o observador
+     * disparar outra vez e escrever por cima do que a pessoa tinha mudado.
+     */
+    private void carregarExistente(EditText etEspecialidade, EditText etLocal,
+                                   EditText etData, EditText etHora) {
+        modelo.observarUma(consultaId).observe(this, consulta -> {
+            if (consulta == null || jaCarregado) {
+                return;
+            }
+            jaCarregado = true;
+            estadoExistente = consulta.getEstado();
+            dataHoraOriginal = consulta.getDataHora();
+            medicoExistente = consulta.getMedico();
+            notasExistentes = consulta.getNotas();
+
+            etEspecialidade.setText(consulta.getEspecialidade());
+            etLocal.setText(consulta.getLocal());
+
+            LocalDateTime quando = DataUtil.paraDataHora(consulta.getDataHora());
+            dataEscolhida = quando.toLocalDate();
+            horaEscolhida = quando.toLocalTime();
+            mostrarData(etData);
+            mostrarHora(etHora);
+
+            lembreteMinutos = consulta.getLembreteMinutos();
+            pintarLembretes();
+
+            acompanhanteId = consulta.getAcompanhanteId();
+            mostrarAcompanhanteGuardado();
+        });
+    }
+
+    /**
+     * Marca o botão certo para o acompanhante que estava guardado.
+     *
+     * Só se sabe o papel dele depois de a rede chegar da base de dados, por
+     * isso isto espera por ela em vez de pintar às cegas.
+     */
+    private void mostrarAcompanhanteGuardado() {
+        if (acompanhanteId == null) {
+            return;
+        }
+        modelo.getRede().observe(this, rede -> {
+            if (acompanhanteId == null || botaoAcompanhante != null || rede == null) {
+                return;
+            }
+            for (Membro membro : rede) {
+                if (membro.getId() != acompanhanteId) {
+                    continue;
+                }
+                // Os botões são grupos de papéis: Filha/o e Neta/o. Tudo o resto
+                // vive debaixo do "Outro…", que passa a mostrar o nome da pessoa.
+                PapelMembro papel = membro.getPapel();
+                if (papel == PapelMembro.FILHA || papel == PapelMembro.FILHO) {
+                    botaoAcompanhante = btnFilha;
+                } else if (papel == PapelMembro.NETA || papel == PapelMembro.NETO) {
+                    botaoAcompanhante = btnNeto;
+                } else {
+                    botaoAcompanhante = btnOutro;
+                    btnOutro.setText(membro.getNome());
+                }
+                pintarAcompanhantes();
+                return;
+            }
+        });
     }
 
     @Override
@@ -164,6 +262,7 @@ public class MarcarConsultaActivity extends AppCompatActivity {
         estado.putInt(ESTADO_BOTAO,
                 botaoAcompanhante == null ? 0 : botaoAcompanhante.getId());
         estado.putString(ESTADO_ETIQUETA_OUTRO, btnOutro.getText().toString());
+        estado.putBoolean(ESTADO_CARREGADO, jaCarregado);
     }
 
     /** O Bundle guarda o id da view, nao a referência; isto traduz de volta. */
@@ -180,7 +279,7 @@ public class MarcarConsultaActivity extends AppCompatActivity {
         return null;
     }
 
-    private void guardar(EditText etEspecialidade, EditText etLocal) {
+    private void guardar(EditText etEspecialidade, EditText etLocal, boolean avisar) {
         String especialidade = etEspecialidade.getText().toString().trim();
         if (especialidade.isEmpty()) {
             etEspecialidade.setError("Indique a especialidade ou o motivo");
@@ -189,21 +288,35 @@ public class MarcarConsultaActivity extends AppCompatActivity {
         }
 
         LocalDateTime quando = LocalDateTime.of(dataEscolhida, horaEscolhida);
-        if (quando.isBefore(LocalDateTime.now())) {
+        long millis = DataUtil.paraMillis(quando);
+        // A editar uma consulta que já passou, mexer no local ou no acompanhante
+        // não devia obrigar a mudar a data: só se recusa data passada nova.
+        if (quando.isBefore(LocalDateTime.now()) && millis != dataHoraOriginal) {
             Toast.makeText(this, "Essa data já passou.", Toast.LENGTH_LONG).show();
             return;
         }
 
         Consulta consulta = new Consulta();
+        consulta.setId(consultaId);
         consulta.setEspecialidade(especialidade);
-        consulta.setDataHora(DataUtil.paraMillis(quando));
+        consulta.setDataHora(millis);
         consulta.setLocal(etLocal.getText().toString().trim());
         consulta.setAcompanhanteId(acompanhanteId);
         consulta.setLembreteMinutos(lembreteMinutos);
-        consulta.setEstado(EstadoConsulta.AGENDADA);
+        consulta.setEstado(estadoExistente == null ? EstadoConsulta.AGENDADA : estadoExistente);
+        // O médico e as notas não têm campo neste ecrã; sem isto, editar a
+        // consulta apagava-os sem ninguém dar por nada.
+        consulta.setMedico(medicoExistente);
+        consulta.setNotas(notasExistentes);
 
         modelo.guardar(consulta);
-        Toast.makeText(this, "Consulta marcada.", Toast.LENGTH_SHORT).show();
+        if (avisar) {
+            modelo.avisarFamilia((consultaId == 0 ? "Consulta de " : "Mudança na consulta de ")
+                    + especialidade + ": " + DataUtil.formatarDiaSemana(millis)
+                    + " às " + DataUtil.formatarHora(millis) + ".");
+        }
+        Toast.makeText(this, consultaId == 0 ? "Consulta marcada." : "Consulta alterada.",
+                Toast.LENGTH_SHORT).show();
         finish();
     }
 

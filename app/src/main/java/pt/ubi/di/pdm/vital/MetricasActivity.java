@@ -1,5 +1,6 @@
 package pt.ubi.di.pdm.vital;
 
+import android.content.res.ColorStateList;
 import android.os.Bundle;
 import android.text.InputType;
 import android.widget.EditText;
@@ -8,9 +9,12 @@ import android.widget.Toast;
 
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
+
+import com.google.android.material.button.MaterialButton;
 
 import pt.ubi.di.pdm.vital.data.model.MetricaSaude;
 import pt.ubi.di.pdm.vital.data.model.TipoMetrica;
@@ -29,6 +33,12 @@ import pt.ubi.di.pdm.vital.util.EnquadramentoEcra;
 public class MetricasActivity extends AppCompatActivity {
 
     private MetricasViewModel modelo;
+
+    private MaterialButton btnTudo;
+    private MaterialButton btnBatimento;
+    private MaterialButton btnOxigenio;
+    private MaterialButton btnPassos;
+    private MaterialButton btnAgua;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -63,7 +73,48 @@ public class MetricasActivity extends AppCompatActivity {
         findViewById(R.id.btnRegistarAgua).setOnClickListener(v ->
                 pedirValor(TipoMetrica.AGUA, 10, 3000));
 
+        // ---------- Filtros do historial ----------
+        btnTudo = findViewById(R.id.btnFiltroTudoSaude);
+        btnBatimento = findViewById(R.id.btnFiltroBatimento);
+        btnOxigenio = findViewById(R.id.btnFiltroOxigenio);
+        btnPassos = findViewById(R.id.btnFiltroPassos);
+        btnAgua = findViewById(R.id.btnFiltroAgua);
+
+        btnTudo.setOnClickListener(v -> filtrar(null));
+        btnBatimento.setOnClickListener(v -> filtrar(TipoMetrica.BATIMENTO));
+        btnOxigenio.setOnClickListener(v -> filtrar(TipoMetrica.OXIGENIO));
+        btnPassos.setOnClickListener(v -> filtrar(TipoMetrica.PASSOS));
+        btnAgua.setOnClickListener(v -> filtrar(TipoMetrica.AGUA));
+
+        // O filtro vive no ViewModel, por isso sobrevive a rodar o ecra: aqui
+        // so se repinta o que ele ja tem.
+        pintarFiltros();
+
         findViewById(R.id.btnVoltarMetricas).setOnClickListener(v -> finish());
+    }
+
+    private void filtrar(TipoMetrica tipo) {
+        modelo.filtrar(tipo);
+        pintarFiltros();
+    }
+
+    private void pintarFiltros() {
+        TipoMetrica atual = modelo.getFiltro();
+        pintar(btnTudo, atual == null);
+        pintar(btnBatimento, atual == TipoMetrica.BATIMENTO);
+        pintar(btnOxigenio, atual == TipoMetrica.OXIGENIO);
+        pintar(btnPassos, atual == TipoMetrica.PASSOS);
+        pintar(btnAgua, atual == TipoMetrica.AGUA);
+    }
+
+    private void pintar(MaterialButton botao, boolean ativo) {
+        int navy = ContextCompat.getColor(this, R.color.vital_navy);
+        int branco = ContextCompat.getColor(this, R.color.white);
+
+        botao.setBackgroundTintList(ColorStateList.valueOf(ativo ? navy : branco));
+        botao.setTextColor(ativo ? branco : navy);
+        botao.setStrokeColor(ColorStateList.valueOf(navy));
+        botao.setStrokeWidth(ativo ? 0 : 3);
     }
 
     private void mostrarUltima(TextView alvo, MetricaSaude metrica) {

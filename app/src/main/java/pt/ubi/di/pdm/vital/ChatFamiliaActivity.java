@@ -272,9 +272,9 @@ public class ChatFamiliaActivity extends AppCompatActivity {
             }
         }
         if (nomes.isEmpty()) {
-            return "Família " + modelo.getCodigoFamilia();
+            return "Família " + modelo.getEtiquetaFamilia();
         }
-        return String.join(", ", nomes) + " · " + modelo.getCodigoFamilia();
+        return String.join(", ", nomes) + " · " + modelo.getEtiquetaFamilia();
     }
 
     private int dp(int valor) {

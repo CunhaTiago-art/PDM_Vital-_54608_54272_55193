@@ -54,6 +54,11 @@ public class ChatViewModel extends AndroidViewModel {
         return sessao.temFamilia();
     }
 
+    /** O nome dado à família, ou o código enquanto não houver nome. */
+    public String getEtiquetaFamilia() {
+        return sessao.getEtiquetaFamilia();
+    }
+
     public String getCodigoFamilia() {
         return sessao.getCodigoFamilia();
     }

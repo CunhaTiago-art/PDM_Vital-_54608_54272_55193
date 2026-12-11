@@ -34,6 +34,7 @@ public class SessionManager {
     private static final String MEMBRO_ID = "membro_id";
     private static final String UID_REMOTO = "uid_remoto";
     private static final String CODIGO_FAMILIA = "codigo_familia";
+    private static final String NOME_FAMILIA = "nome_familia";
 
     // Preferências locais de alertas neste telemóvel (mantidas ao trocar de perfil)
     private static final String NOTIFICACOES_ATIVAS = "notificacoes_ativas";
@@ -206,6 +207,29 @@ public class SessionManager {
      * Código partilhado que junta os telemóveis da mesma família na mesma conversa.
      * Null enquanto ninguém tiver criado nem introduzido um.
      */
+    /**
+     * Nome dado à família, ou null enquanto não houver nenhum.
+     *
+     * É apenas uma etiqueta para o ecrã. O código continua a ser a chave da
+     * família no Firestore (familias/{codigo}) e nunca muda por causa disto:
+     * mudar o código mudaria o endereço na nuvem e deixaria a conversa antiga
+     * para trás, além de tornar o único segredo que existe mais fácil de adivinhar.
+     */
+    public String getNomeFamilia() {
+        return prefs.getString(NOME_FAMILIA, null);
+    }
+
+    public void setNomeFamilia(String nome) {
+        prefs.edit().putString(NOME_FAMILIA,
+                nome == null || nome.trim().isEmpty() ? null : nome.trim()).apply();
+    }
+
+    /** O que se mostra no ecrã: o nome, se existir, senão o próprio código. */
+    public String getEtiquetaFamilia() {
+        String nome = getNomeFamilia();
+        return nome == null || nome.trim().isEmpty() ? getCodigoFamilia() : nome.trim();
+    }
+
     public String getCodigoFamilia() {
         return prefs.getString(CODIGO_FAMILIA, null);
     }

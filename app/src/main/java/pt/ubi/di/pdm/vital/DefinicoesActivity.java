@@ -196,10 +196,15 @@ public class DefinicoesActivity extends AppCompatActivity {
         }
 
         String codigo = sessao.getCodigoFamilia();
-        if (codigo != null && !codigo.trim().isEmpty()) {
-            tvCodigoFamiliaAtual.setText("Código de família: " + codigo);
+        if (codigo == null || codigo.trim().isEmpty()) {
+            tvCodigoFamiliaAtual.setText("Família: Não definida");
+        } else if (sessao.getNomeFamilia() == null) {
+            tvCodigoFamiliaAtual.setText("Família: " + codigo);
         } else {
-            tvCodigoFamiliaAtual.setText("Código de família: Não definido");
+            // Com nome dado, o código fica à vista na mesma: é o que se partilha
+            // com quem se quer juntar, e as Definições são onde se vai procurá-lo.
+            tvCodigoFamiliaAtual.setText("Família: " + sessao.getNomeFamilia()
+                    + " (código " + codigo + ")");
         }
     }
 

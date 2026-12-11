@@ -175,7 +175,7 @@ public class EntradaActivity extends AppCompatActivity {
 
         cardContinuar.setVisibility(View.VISIBLE);
         if (sessao.temFamilia()) {
-            tvCodigoFamiliaLogin.setText("Código da família: " + sessao.getCodigoFamilia());
+            tvCodigoFamiliaLogin.setText("Família: " + sessao.getEtiquetaFamilia());
         } else {
             tvCodigoFamiliaLogin.setText("Código da família: Não definido");
         }

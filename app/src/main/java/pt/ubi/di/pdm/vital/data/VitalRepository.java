@@ -392,6 +392,11 @@ public class VitalRepository {
         return metricaDao.observarTodas();
     }
 
+    /** O mesmo historial, mas só de um tipo de medição. Filtrado no SQL. */
+    public LiveData<List<MetricaSaude>> observarMetricasPorTipo(TipoMetrica tipo) {
+        return metricaDao.observarPorTipo(tipo.name());
+    }
+
     public LiveData<MetricaSaude> observarUltimaMetrica(TipoMetrica tipo) {
         return metricaDao.observarUltima(tipo.name());
     }
@@ -449,6 +454,11 @@ public class VitalRepository {
 
     public LiveData<Integer> contarConsultasFuturas() {
         return consultaDao.contarFuturas(System.currentTimeMillis());
+    }
+
+    /** Uma consulta concreta, para o ecrã de edição se preencher. */
+    public LiveData<Consulta> observarConsulta(long id) {
+        return consultaDao.observarPorId(id);
     }
 
     /** Botão "GUARDAR E AVISAR TODOS" do ecrã Marcar Consulta. */

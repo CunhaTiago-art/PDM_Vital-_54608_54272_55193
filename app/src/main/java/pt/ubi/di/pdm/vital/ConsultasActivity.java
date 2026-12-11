@@ -44,8 +44,9 @@ public class ConsultasActivity extends AppCompatActivity {
         View btnApagarProxima = findViewById(R.id.btnApagarProximaConsulta);
         RecyclerView lista = findViewById(R.id.rvConsultas);
 
-        ConsultasAdapter adaptador = new ConsultasAdapter(consulta ->
-                confirmarApagarConsulta(modelo, consulta));
+        ConsultasAdapter adaptador = new ConsultasAdapter(
+                consulta -> confirmarApagarConsulta(modelo, consulta),
+                this::abrirEdicao);
         lista.setLayoutManager(new LinearLayoutManager(this));
         lista.setAdapter(adaptador);
 
@@ -65,6 +66,7 @@ public class ConsultasActivity extends AppCompatActivity {
                     : "Acompanha: " + item.acompanhanteNome);
             btnApagarProxima.setOnClickListener(v ->
                     confirmarApagarConsulta(modelo, item.consulta));
+            cardProxima.setOnClickListener(v -> abrirEdicao(item.consulta));
         });
 
         // ---------- Lista: futuras primeiro, passadas a seguir ----------
@@ -93,6 +95,13 @@ public class ConsultasActivity extends AppCompatActivity {
 
         findViewById(R.id.btnMarcarConsulta).setOnClickListener(v ->
                 startActivity(new Intent(this, MarcarConsultaActivity.class)));
+    }
+
+    /** Abre o ecrã de Marcar Consulta já preenchido, em modo de edição. */
+    private void abrirEdicao(Consulta consulta) {
+        Intent intent = new Intent(this, MarcarConsultaActivity.class);
+        intent.putExtra(MarcarConsultaActivity.EXTRA_CONSULTA_ID, consulta.getId());
+        startActivity(intent);
     }
 
     private void confirmarApagarConsulta(ConsultasViewModel modelo, Consulta consulta) {

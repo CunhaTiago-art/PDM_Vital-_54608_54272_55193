@@ -7,43 +7,46 @@
     android:background="@color/white"
     android:padding="@dimen/margin_standard">
 
+    <!-- Botão Voltar: fora do ScrollView, para não fugir com o scroll. -->
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnVoltarMarcarConsulta"
+        style="@style/Widget.MaterialComponents.Button.TextButton"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:minHeight="48dp"
+        android:minWidth="120dp"
+        android:insetTop="0dp"
+        android:insetBottom="0dp"
+        android:gravity="start|center_vertical"
+        android:paddingStart="4dp"
+        android:paddingEnd="16dp"
+        android:text="‹  Voltar"
+        android:textAllCaps="false"
+        android:textColor="@color/vital_navy"
+        android:textSize="20sp"
+        android:textStyle="bold"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent" />
+
     <ScrollView
         android:id="@+id/scrollMarcarConsulta"
         android:layout_width="0dp"
         android:layout_height="0dp"
         android:layout_marginBottom="16dp"
         android:fillViewport="true"
-        app:layout_constraintBottom_toTopOf="@+id/btnGuardarConsulta"
+        app:layout_constraintBottom_toTopOf="@+id/btnAlterarSemAvisar"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent">
+        app:layout_constraintTop_toBottomOf="@+id/btnVoltarMarcarConsulta">
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical">
 
-            <!-- Botão Voltar -->
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btnVoltarMarcarConsulta"
-                style="@style/Widget.MaterialComponents.Button.TextButton"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:minHeight="48dp"
-                android:minWidth="120dp"
-                android:insetTop="0dp"
-                android:insetBottom="0dp"
-                android:gravity="start|center_vertical"
-                android:paddingStart="4dp"
-                android:paddingEnd="16dp"
-                android:text="‹  Voltar"
-                android:textAllCaps="false"
-                android:textColor="@color/vital_navy"
-                android:textSize="20sp"
-                android:textStyle="bold" />
-
             <!-- Título -->
             <TextView
+                android:id="@+id/tvTituloMarcarConsulta"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
@@ -338,6 +341,32 @@
 
         </LinearLayout>
     </ScrollView>
+
+    <!-- Só aparece a editar: grava a alteração sem avisar ninguém. Fica por
+         cima do outro para o botão verde continuar a ser o mais óbvio. Escondido,
+         o ConstraintLayout trata-o como um ponto e o ScrollView não muda de sítio. -->
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnAlterarSemAvisar"
+        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="8dp"
+        android:insetTop="0dp"
+        android:insetBottom="0dp"
+        android:gravity="center"
+        android:minHeight="64dp"
+        android:text="Alterar"
+        android:textAllCaps="false"
+        android:textColor="@color/vital_navy"
+        android:textSize="20sp"
+        android:textStyle="bold"
+        android:visibility="gone"
+        app:cornerRadius="14dp"
+        app:layout_constraintBottom_toTopOf="@+id/btnGuardarConsulta"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:strokeColor="@color/vital_navy"
+        app:strokeWidth="3dp" />
 
     <!-- Botão Fixo em Baixo: ✓ GUARDAR E AVISAR TODOS -->
     <com.google.android.material.button.MaterialButton
