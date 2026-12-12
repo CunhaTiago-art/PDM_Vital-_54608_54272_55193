@@ -38,6 +38,10 @@ public interface ChatDao {
     @Query("UPDATE mensagens_chat SET lida = 1 WHERE lida = 0 AND autorId <> :idDoProprio")
     void marcarOutrosComoLidos(long idDoProprio);
 
+    /** Remove todas as mensagens locais (usado ao trocar para outra família). */
+    @Query("DELETE FROM mensagens_chat")
+    void apagarTodas();
+
     @Query("SELECT m.*, mem.nome AS autorNome, mem.papel AS autorPapel "
             + "FROM mensagens_chat m "
             + "INNER JOIN membros mem ON mem.id = m.autorId "

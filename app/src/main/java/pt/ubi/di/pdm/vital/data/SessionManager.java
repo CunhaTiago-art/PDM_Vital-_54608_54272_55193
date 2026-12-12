@@ -254,7 +254,9 @@ public class SessionManager {
         boolean mudou = (anterior == null && normalizado != null)
                 || (anterior != null && !anterior.equals(normalizado));
         if (mudou) {
-            editor.remove(ULTIMA_DATA_CHAT_REMOTO);
+            editor.remove(ULTIMA_DATA_CHAT_REMOTO)
+                    .remove(ULTIMA_MSG_NOTIFICADA_IDOSO)
+                    .remove(ULTIMA_MSG_NOTIFICADA_CUIDADOR);
         }
         editor.apply();
     }

@@ -144,10 +144,31 @@ public class SincronizacaoFirebase {
         }
     }
 
-    /** Define o código de família e arranca a sincronização de seguida. */
+    /**
+     * Define o código de família e arranca a sincronização de seguida.
+     * Se o telemóvel mudar de uma família para outra diferente, limpa as mensagens
+     * locais da família anterior antes de iniciar as escutas da nova família.
+     */
     public void entrarNaFamilia(String codigo) {
+        String anterior = codigoSeguro();
         parar();
         sessao.setCodigoFamilia(codigo);
+        String novo = codigoSeguro();
+        boolean trocouDeFamilia = anterior != null && !anterior.equals(novo);
+
+        if (trocouDeFamilia) {
+            AppDatabase.EXECUTOR.execute(() -> {
+                try {
+                    chatDao.apagarTodas();
+                } catch (Exception e) {
+                    Log.e(TAG, "Falha ao limpar mensagens ao trocar de família", e);
+                }
+                iniciar();
+                AgendadorChat.atualizarAgendamento(appContext);
+            });
+            return;
+        }
+
         iniciar();
         AgendadorChat.atualizarAgendamento(appContext);
     }
@@ -667,6 +688,7 @@ public class SincronizacaoFirebase {
         try {
             if (uidRemovido.equals(sessao.getUidRemoto())) {
                 parar();
+                chatDao.apagarTodas();
                 sessao.setCodigoFamilia(null);
                 AgendadorChat.cancelar(appContext);
                 return;
