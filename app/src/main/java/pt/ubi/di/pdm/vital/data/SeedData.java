@@ -28,9 +28,8 @@ import pt.ubi.di.pdm.vital.util.DataUtil;
 import pt.ubi.di.pdm.vital.util.DiasSemana;
 
 /**
- * Dados de demonstração inseridos na primeira vez que a app corre.
- * Reproduzem o conteúdo dos wireframes para a aplicação arrancar com
- * conteúdo real em vez de ecrãs vazios.
+ * Dados de demonstração inseridos na primeira vez que a app corre, para
+ * apresentar conteúdo realista desde o primeiro arranque.
  *
  * As datas são calculadas a partir do dia de hoje, por isso a demonstração
  * continua a fazer sentido seja qual for o dia em que a app é instalada.
@@ -159,8 +158,8 @@ public final class SeedData {
 
     /**
      * Cria o historial de tomas desde segunda-feira até hoje.
-     * Deixa duas tomas por confirmar para o ecrã de Historial mostrar
-     * também o estado "Não tomado", tal como no wireframe.
+     * Deixa duas tomas como falhadas para o ecrã de Historial demonstrar
+     * também o estado "Não tomado".
      */
     private static void criarHistorialDaSemana(RegistoTomaDao tomaDao,
                                                long[] medicamentos,

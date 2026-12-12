@@ -30,7 +30,7 @@ public class Membro {
     private String fotoUri;           // opcional, pode ser null
     private String descricao;         // breve descrição (opcional, pode ser null)
 
-    /** 0 = não é contacto de emergência; 1 = contacto principal; 2 = segundo contacto. */
+    /** 0 = não é contacto de emergência; 1 = principal; 2 = segundo; 3+ = contactos adicionais. */
     private int ordemEmergencia;
 
     /** Autorização de acesso ao historial clínico do idoso. */

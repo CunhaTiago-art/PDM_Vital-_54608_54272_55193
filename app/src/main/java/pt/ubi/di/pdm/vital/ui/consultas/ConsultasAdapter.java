@@ -7,10 +7,12 @@ import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.core.content.ContextCompat;
+import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.RecyclerView;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 import pt.ubi.di.pdm.vital.R;
 import pt.ubi.di.pdm.vital.data.model.Consulta;
@@ -33,25 +35,48 @@ public class ConsultasAdapter extends RecyclerView.Adapter<ConsultasAdapter.Cart
     private final AoApagar aoApagar;
     private final AoEditar aoEditar;
 
-    public ConsultasAdapter() {
-        this(null, null);
-    }
-
-    public ConsultasAdapter(AoApagar aoApagar) {
-        this(aoApagar, null);
-    }
-
     public ConsultasAdapter(AoApagar aoApagar, AoEditar aoEditar) {
         this.aoApagar = aoApagar;
         this.aoEditar = aoEditar;
     }
 
     public void submeter(List<ConsultaComAcompanhante> novas) {
+        final List<ConsultaComAcompanhante> listaNova = novas == null
+                ? new ArrayList<>() : new ArrayList<>(novas);
+        final List<ConsultaComAcompanhante> listaAntiga = new ArrayList<>(consultas);
+
+        DiffUtil.DiffResult diff = DiffUtil.calculateDiff(new DiffUtil.Callback() {
+            @Override
+            public int getOldListSize() {
+                return listaAntiga.size();
+            }
+
+            @Override
+            public int getNewListSize() {
+                return listaNova.size();
+            }
+
+            @Override
+            public boolean areItemsTheSame(int oldPos, int newPos) {
+                return listaAntiga.get(oldPos).consulta.getId()
+                        == listaNova.get(newPos).consulta.getId();
+            }
+
+            @Override
+            public boolean areContentsTheSame(int oldPos, int newPos) {
+                ConsultaComAcompanhante a = listaAntiga.get(oldPos);
+                ConsultaComAcompanhante b = listaNova.get(newPos);
+                return a.consulta.getDataHora() == b.consulta.getDataHora()
+                        && a.consulta.getEstado() == b.consulta.getEstado()
+                        && Objects.equals(a.consulta.getEspecialidade(), b.consulta.getEspecialidade())
+                        && Objects.equals(a.consulta.getLocal(), b.consulta.getLocal())
+                        && Objects.equals(a.acompanhanteNome, b.acompanhanteNome);
+            }
+        });
+
         consultas.clear();
-        if (novas != null) {
-            consultas.addAll(novas);
-        }
-        notifyDataSetChanged();
+        consultas.addAll(listaNova);
+        diff.dispatchUpdatesTo(this);
     }
 
     @NonNull

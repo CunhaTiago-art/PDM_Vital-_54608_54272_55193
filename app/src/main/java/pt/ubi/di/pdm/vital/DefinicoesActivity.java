@@ -18,6 +18,7 @@ import androidx.core.content.ContextCompat;
 import com.google.android.material.button.MaterialButton;
 
 import pt.ubi.di.pdm.vital.alarmes.AgendadorAlarmes;
+import pt.ubi.di.pdm.vital.alarmes.AgendadorChat;
 import pt.ubi.di.pdm.vital.alarmes.NotificacoesToma;
 import pt.ubi.di.pdm.vital.data.SessionManager;
 import pt.ubi.di.pdm.vital.util.EnquadramentoEcra;
@@ -72,6 +73,7 @@ public class DefinicoesActivity extends AppCompatActivity {
         atualizarEstadoNotificacoes();
         atualizarEstadoEcraInteiro();
         atualizarPerfilEFamilia();
+        AgendadorChat.atualizarAgendamento(this);
     }
 
     private void alternarEcraInteiro() {
@@ -104,6 +106,7 @@ public class DefinicoesActivity extends AppCompatActivity {
             sessao.setNotificacoesAtivas(false);
             NotificationManagerCompat.from(this).cancelAll();
             AgendadorAlarmes.reagendar(this);
+            AgendadorChat.cancelar(this);
             Toast.makeText(this, "Notificações desativadas.", Toast.LENGTH_SHORT).show();
             atualizarEstadoNotificacoes();
             atualizarEstadoEcraInteiro();
@@ -112,6 +115,7 @@ public class DefinicoesActivity extends AppCompatActivity {
 
         sessao.setNotificacoesAtivas(true);
         AgendadorAlarmes.reagendar(this);
+        AgendadorChat.atualizarAgendamento(this);
         if (!permissaoSistema) {
             abrirDefinicoesNotificacoes();
         } else {

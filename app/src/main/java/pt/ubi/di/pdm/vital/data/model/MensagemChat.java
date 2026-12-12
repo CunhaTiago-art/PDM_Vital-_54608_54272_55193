@@ -25,10 +25,10 @@ public class MensagemChat {
     private long dataHora;
     private TipoMensagem tipo;
 
-    /** Falso enquanto o idoso ainda não abriu o chat (badge "2 mensagens novas"). */
+    /** Falso enquanto a mensagem de outro participante ainda não foi lida no chat. */
     private boolean lida;
 
-    /** Caminho do ficheiro de áudio quando o tipo é VOZ; null nas mensagens de texto. */
+    /** Caminho opcional de anexo (reservado para futura gravação de áudio; atualmente null). */
     private String anexoUri;
 
     /** Identificador do documento no Firestore. Null enquanto só existir neste telemóvel. */

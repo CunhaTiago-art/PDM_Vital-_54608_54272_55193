@@ -29,6 +29,7 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 
+import pt.ubi.di.pdm.vital.alarmes.AgendadorChat;
 import pt.ubi.di.pdm.vital.alarmes.NotificacoesChat;
 import pt.ubi.di.pdm.vital.data.SessionManager;
 import pt.ubi.di.pdm.vital.data.model.TomaDeHoje;
@@ -246,8 +247,6 @@ public class MainActivity extends AppCompatActivity {
             btnSos.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f);
             btnSos.setOnLongClickListener(null);
             btnSos.setLongClickable(false);
-            btnSos.setOnClickListener(v ->
-                    startActivity(new Intent(this, EmergenciaActivity.class)));
         } else {
             btnDefinicoes.setImageTintList(
                     ColorStateList.valueOf(ContextCompat.getColor(this, R.color.vital_navy)));
@@ -314,7 +313,9 @@ public class MainActivity extends AppCompatActivity {
     /** Resposta ao pedido de permissão de notificações. */
     private final ActivityResultLauncher<String> pedidoNotificacoes =
             registerForActivityResult(new ActivityResultContracts.RequestPermission(), concedida -> {
-                if (!concedida) {
+                if (Boolean.TRUE.equals(concedida)) {
+                    AgendadorChat.atualizarAgendamento(this);
+                } else {
                     Toast.makeText(this,
                             "Sem notificações, os lembretes da medicação não vão tocar.",
                             Toast.LENGTH_LONG).show();

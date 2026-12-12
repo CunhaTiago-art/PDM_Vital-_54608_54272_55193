@@ -26,8 +26,8 @@ import pt.ubi.di.pdm.vital.util.DataUtil;
 /**
  * Notificações de "Hora da medicação".
  *
- * Cada toma tem a sua notificação (o id é o id do registo), com dois botões —
- * "JÁ TOMEI" e "ADIAR" — e, com o ecrã bloqueado, abre logo o ecrã de alarme
+ * Cada toma tem a sua notificação (o id é o id do registo), com três botões —
+ * "JÁ TOMEI", "ADIAR" e "SOS" — e, com o ecrã bloqueado, abre logo o ecrã de alarme
  * em ecrã inteiro, como um despertador.
  */
 public final class NotificacoesToma {

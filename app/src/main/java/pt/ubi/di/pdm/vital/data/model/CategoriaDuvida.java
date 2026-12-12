@@ -1,6 +1,6 @@
 package pt.ubi.di.pdm.vital.data.model;
 
-/** Categorias dos chips do ecrã "Dúvidas e ajuda". */
+/** Categorias das perguntas do ecrã Ajuda. */
 public enum CategoriaDuvida {
     ALARMES("Alarmes"),
     MEDICACAO("Medicação"),

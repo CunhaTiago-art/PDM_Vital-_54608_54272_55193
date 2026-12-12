@@ -225,23 +225,7 @@
                     android:id="@+id/layoutHorariosChips"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:orientation="horizontal">
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btnHoraExemplo"
-                        android:layout_width="wrap_content"
-                        android:insetTop="0dp"
-                        android:insetBottom="0dp"
-                        android:layout_height="wrap_content"
-                        android:backgroundTint="@color/vital_green"
-                        android:minHeight="52dp"
-                        android:paddingHorizontal="18dp"
-                        android:text="08:00  ×"
-                        android:textColor="@color/white"
-                        android:textSize="20sp"
-                        android:textStyle="bold"
-                        app:cornerRadius="12dp" />
-                </LinearLayout>
+                    android:orientation="horizontal" />
             </HorizontalScrollView>
 
             <TextView

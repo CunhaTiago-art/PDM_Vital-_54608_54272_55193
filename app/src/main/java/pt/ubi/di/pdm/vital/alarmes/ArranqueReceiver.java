@@ -17,6 +17,7 @@ public class ArranqueReceiver extends BroadcastReceiver {
         AppDatabase.EXECUTOR.execute(() -> {
             try {
                 AgendadorAlarmes.forcarReagendamentoAgora(app);
+                AgendadorChat.atualizarAgendamento(app);
             } catch (Exception e) {
                 Log.e("ArranqueReceiver", "Falha ao reagendar depois de " + intent.getAction(), e);
             } finally {

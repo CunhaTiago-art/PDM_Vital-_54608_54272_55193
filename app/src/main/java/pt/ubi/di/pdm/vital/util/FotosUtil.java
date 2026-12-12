@@ -4,6 +4,8 @@ import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.net.Uri;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.Log;
 import android.util.LruCache;
 import android.view.View;
@@ -15,12 +17,20 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
- * Gestão local (offline-first) das fotos de medicamentos e contactos de emergência.
- * Todas as imagens ficam comprimidas (máx. 800 px, JPEG) em {@code filesDir/fotos/}.
+ * Gestão local (offline-first) das fotos de medicamentos, perfis da Comunidade
+ * e contactos de emergência.
+ * Todas as imagens ficam comprimidas (máx. 800 px, JPEG) em {@code filesDir/fotos/},
+ * com descodificação e compressão fora da thread principal e cache LRU em memória.
  */
 public final class FotosUtil {
+
+    public interface Callback<T> {
+        void aoConcluir(T resultado);
+    }
 
     private static final String TAG = "FotosUtil";
     private static final String PASTA_FOTOS = "fotos";
@@ -28,6 +38,9 @@ public final class FotosUtil {
     private static final int QUALIDADE_JPEG = 85;
     private static final int MAX_CACHE_KB = Math.min(4 * 1024,
             (int) (Runtime.getRuntime().maxMemory() / 1024L / 16L));
+
+    private static final ExecutorService EXECUTOR = Executors.newFixedThreadPool(2);
+    private static final Handler HANDLER_UI = new Handler(Looper.getMainLooper());
 
     private static final LruCache<String, Bitmap> CACHE = new LruCache<String, Bitmap>(
             Math.max(512, MAX_CACHE_KB)) {
@@ -64,22 +77,35 @@ public final class FotosUtil {
                 ficheiro);
     }
 
+    /** Versão assíncrona de {@link #comprimirFicheiro(File)} para não bloquear a UI. */
+    public static void comprimirFicheiroAsync(File ficheiro, Callback<Boolean> callback) {
+        EXECUTOR.execute(() -> {
+            boolean ok = comprimirFicheiro(ficheiro);
+            if (callback != null) {
+                HANDLER_UI.post(() -> callback.aoConcluir(ok));
+            }
+        });
+    }
+
     /** Redimensiona e comprime no próprio ficheiro uma foto tirada pela câmara. */
     public static boolean comprimirFicheiro(File ficheiro) {
         if (ficheiro == null || !ficheiro.exists()) {
             return false;
         }
         try {
+            String caminho = ficheiro.getAbsolutePath();
+            CACHE.remove(caminho);
+
             BitmapFactory.Options bounds = new BitmapFactory.Options();
             bounds.inJustDecodeBounds = true;
-            BitmapFactory.decodeFile(ficheiro.getAbsolutePath(), bounds);
+            BitmapFactory.decodeFile(caminho, bounds);
             if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
                 return false;
             }
 
             BitmapFactory.Options opts = new BitmapFactory.Options();
             opts.inSampleSize = calcularSampleSize(bounds.outWidth, bounds.outHeight);
-            Bitmap original = BitmapFactory.decodeFile(ficheiro.getAbsolutePath(), opts);
+            Bitmap original = BitmapFactory.decodeFile(caminho, opts);
             if (original == null) {
                 return false;
             }
@@ -97,6 +123,18 @@ public final class FotosUtil {
             Log.e(TAG, "Falha ao comprimir foto da câmara", e);
             return false;
         }
+    }
+
+    /** Versão assíncrona de {@link #copiarDaGaleria(Context, Uri, String)} para não bloquear a UI. */
+    public static void copiarDaGaleriaAsync(Context context, Uri uriOrigem, String prefixo,
+                                            Callback<String> callback) {
+        Context app = context.getApplicationContext();
+        EXECUTOR.execute(() -> {
+            String caminho = copiarDaGaleria(app, uriOrigem, prefixo);
+            if (callback != null) {
+                HANDLER_UI.post(() -> callback.aoConcluir(caminho));
+            }
+        });
     }
 
     /**
@@ -153,14 +191,23 @@ public final class FotosUtil {
         }
     }
 
+    /** Apaga um ficheiro de foto local fora da thread principal. */
+    public static void apagarFotoAsync(String caminho) {
+        if (caminho == null || caminho.trim().isEmpty()) {
+            return;
+        }
+        CACHE.remove(caminho);
+        EXECUTOR.execute(() -> apagarFoto(caminho));
+    }
+
     /** Apaga um ficheiro de foto local se existir e invalida a respetiva cache. */
     public static void apagarFoto(String caminho) {
         if (caminho == null || caminho.trim().isEmpty()) {
             return;
         }
+        CACHE.remove(caminho);
         try {
             File f = new File(caminho);
-            CACHE.remove(chaveCache(caminho, f.lastModified()));
             if (f.exists()) {
                 //noinspection ResultOfMethodCallIgnored
                 f.delete();
@@ -170,61 +217,82 @@ public final class FotosUtil {
         }
     }
 
-    /** Carrega a foto local (usando cache em memória) para o ImageView. */
-    public static boolean mostrarFoto(ImageView imageView, String caminho) {
-        if (imageView == null || caminho == null || caminho.trim().isEmpty()) {
-            return false;
+    /**
+     * Mostra a foto no ImageView (instantaneamente se estiver em cache, ou carregando
+     * em segundo plano sem bloquear a UI) ou mantém o placeholder visível se não existir.
+     */
+    public static void mostrarFotoOuPlaceholder(ImageView imageView, View placeholder, String caminho) {
+        if (imageView == null) {
+            return;
         }
+        if (caminho == null || caminho.trim().isEmpty()) {
+            imageView.setTag(null);
+            aplicarPlaceholder(imageView, placeholder);
+            return;
+        }
+
+        imageView.setTag(caminho);
+        Bitmap emCache = CACHE.get(caminho);
+        if (emCache != null && !emCache.isRecycled()) {
+            aplicarBitmap(imageView, placeholder, emCache);
+            return;
+        }
+
+        // Enquanto descodifica em segundo plano, limpa eventual imagem reciclada de outro item.
+        aplicarPlaceholder(imageView, placeholder);
+        EXECUTOR.execute(() -> {
+            Bitmap bmp = descodificarFicheiro(caminho);
+            if (bmp != null) {
+                CACHE.put(caminho, bmp);
+            }
+            HANDLER_UI.post(() -> {
+                if (!caminho.equals(imageView.getTag())) {
+                    return;
+                }
+                if (bmp != null && !bmp.isRecycled()) {
+                    aplicarBitmap(imageView, placeholder, bmp);
+                } else {
+                    aplicarPlaceholder(imageView, placeholder);
+                }
+            });
+        });
+    }
+
+    private static Bitmap descodificarFicheiro(String caminho) {
         File ficheiro = new File(caminho);
         if (!ficheiro.exists()) {
-            return false;
+            return null;
         }
         try {
-            String chave = chaveCache(caminho, ficheiro.lastModified());
-            Bitmap bmp = CACHE.get(chave);
-            if (bmp == null || bmp.isRecycled()) {
-                BitmapFactory.Options bounds = new BitmapFactory.Options();
-                bounds.inJustDecodeBounds = true;
-                BitmapFactory.decodeFile(caminho, bounds);
-                if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
-                    return false;
-                }
-                BitmapFactory.Options opts = new BitmapFactory.Options();
-                opts.inSampleSize = calcularSampleSize(bounds.outWidth, bounds.outHeight);
-                bmp = BitmapFactory.decodeFile(caminho, opts);
-                if (bmp == null) {
-                    return false;
-                }
-                CACHE.put(chave, bmp);
+            BitmapFactory.Options bounds = new BitmapFactory.Options();
+            bounds.inJustDecodeBounds = true;
+            BitmapFactory.decodeFile(caminho, bounds);
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+                return null;
             }
-            imageView.setImageBitmap(bmp);
-            imageView.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            return true;
+            BitmapFactory.Options opts = new BitmapFactory.Options();
+            opts.inSampleSize = calcularSampleSize(bounds.outWidth, bounds.outHeight);
+            return BitmapFactory.decodeFile(caminho, opts);
         } catch (Exception e) {
-            Log.e(TAG, "Falha ao mostrar foto: " + caminho, e);
-            return false;
+            Log.e(TAG, "Falha ao descodificar foto: " + caminho, e);
+            return null;
         }
     }
 
-    private static String chaveCache(String caminho, long modificadoEm) {
-        return caminho + ":" + modificadoEm;
+    private static void aplicarBitmap(ImageView imageView, View placeholder, Bitmap bmp) {
+        imageView.setImageBitmap(bmp);
+        imageView.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        imageView.setVisibility(View.VISIBLE);
+        if (placeholder != null) {
+            placeholder.setVisibility(View.GONE);
+        }
     }
 
-    /** Mostra a foto no ImageView ou, na sua ausência, mantém o placeholder visível. */
-    public static void mostrarFotoOuPlaceholder(ImageView imageView, View placeholder, String caminho) {
-        if (mostrarFoto(imageView, caminho)) {
-            imageView.setVisibility(View.VISIBLE);
-            if (placeholder != null) {
-                placeholder.setVisibility(View.GONE);
-            }
-        } else {
-            if (imageView != null) {
-                imageView.setImageDrawable(null);
-                imageView.setVisibility(View.GONE);
-            }
-            if (placeholder != null) {
-                placeholder.setVisibility(View.VISIBLE);
-            }
+    private static void aplicarPlaceholder(ImageView imageView, View placeholder) {
+        imageView.setImageDrawable(null);
+        imageView.setVisibility(View.GONE);
+        if (placeholder != null) {
+            placeholder.setVisibility(View.VISIBLE);
         }
     }
 

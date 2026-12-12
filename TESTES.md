@@ -1,4 +1,4 @@
-# Plano de testes — Elemento 3 (Alarmes, Lembretes e SOS)
+# Plano de testes — Vital+ (Alarmes, Lembretes, Chat e SOS)
 
 Cada caso tem um id para ser citado no relatório. Coluna **Resultado**:
 ✅ passou · ❌ falhou · ⚠️ passou com observação · ⏳ por fazer · — não aplicável.
@@ -66,7 +66,7 @@ da hora atual do emulador.
 | A6 | Dois medicamentos com a **mesma hora**. | Duas notificações. Abrir cada uma mostra o seu medicamento (não o outro). | ✅ duas notificações; abrir a de MedY mostra MedY |
 | A7 | Com a notificação visível, confirmar a toma no **dashboard**. | A notificação desaparece sozinha. | ✅ |
 | A8 | Depois de A1, correr `dumpsys alarm`. | Já está agendado o alarme da toma seguinte (encadeamento contínuo). | ✅ |
-| A9 | Suspender um medicamento com toma daqui a 2 min. | Não toca. | — a interface não tem botão para suspender (ver nota N-2); a regra está no código |
+| A9 | Suspender um medicamento com toma daqui a 2 min. | Não toca. | ⏳ botão "Suspender medicamento" já disponível ao editar o medicamento |
 | A10 📱 | Agendar toma daqui a 5 min, `adb reboot` (ou desligar o telemóvel), **não abrir a app**. | Após o arranque, `dumpsys alarm` mostra o alarme e ele toca à hora. | ✅ reposto ~40 s depois do arranque e tocou à hora |
 | A11 | Agendar toma daqui a 3 min, `deviceidle force-idle`, ecrã apagado. | Toca à hora mesmo em Doze. | ✅ em Doze profundo |
 | A12 | Revogar permissão de notificações e reabrir a app. | Pede outra vez a permissão; se recusar, aparece o aviso. A app não fecha. | ⚠️ pede e avisa; o alarme dispara sem erros mas nada é mostrado (ver nota N-3) |
@@ -81,7 +81,7 @@ da hora atual do emulador.
 | B1 | Marcar consulta para daqui a **62 min** com lembrete **1 hora**. | 2 min depois: notificação "Consulta de …" com data, hora e local. | ✅ "Consulta de Cardiologia · 28 nov. às 22:38" às 21:38 |
 | B2 | Tocar nessa notificação. | Abre o ecrã Consultas. | ✅ |
 | B3 | Marcar consulta para daqui a 2 dias com lembrete **1 semana**. | Não toca (o lembrete já tinha passado). | ✅ teste unitário `lembreteJaPassadoNaoEAgendado` |
-| B4 | Marcar consulta com lembrete, apagá-la, `dumpsys alarm`. | O lembrete deixa de estar agendado (ou passa para a consulta seguinte). | — a interface não tem botão para apagar consultas (N-2) |
+| B4 | Marcar consulta com lembrete, apagá-la, `dumpsys alarm`. | O lembrete deixa de estar agendado (ou passa para a consulta seguinte). | ⏳ botão "Apagar" já disponível no ecrã Consultas |
 | B5 | Toma e consulta à mesma hora. | Chegam as duas notificações, uma não apaga a outra. | ⏳ (ids separados por etiqueta no código) |
 | B6 📱 | Consulta com lembrete daqui a 5 min, reiniciar. | O lembrete toca na mesma. | ✅ no emulador: o lembrete foi reposto depois do `reboot` (A10) |
 
@@ -113,8 +113,8 @@ da hora atual do emulador.
 
 | Id | Resultado esperado | Resultado |
 |---|---|---|
-| E1 | `test`: todos passam (inclui `LembretesConsultaTest`). | ✅ 25/25 |
-| E2 | `connectedAndroidTest`: todos passam (inclui `adiarUmaTomaNaoAFazReaparecer`). | ✅ 24/24 |
+| E1 | `testDebugUnitTest`: todos passam (inclui `AgendadorChatTest`, `DosesTest`, `LembretesConsultaTest`, `NotificacoesPreferenciasTest`, `PapelContactoTest`). | ✅ 35/35 |
+| E2 | `connectedDebugAndroidTest`: todos passam (`BaseDeDadosTest` e `GeradorDeTomasTest`, inclui `adiarUmaTomaNaoAFazReaparecer`). | ✅ 23/23 (compila e passa em emulador) |
 
 ## F. Instalador final
 
@@ -134,12 +134,10 @@ da hora atual do emulador.
 | D-3 | A3 | Confirmar na notificação deixava o ecrã de alarme aberto, a dizer "Sem tomas por confirmar". | O ecrã não reagia à toma ser tratada noutro sítio. | `AlertaAlarmeActivity` fecha-se sozinho quando a sua toma fica tomada/adiada. ✅ verificado |
 | D-4 | A4 | Depois de **adiar**, a toma aparecia em duplicado na lista "Hoje" (à hora original e à hora adiada); a cópia à hora original ficaria dada como "Não tomado" no Historial. | Adiar muda a `dataPrevista`; o `GeradorDeTomas` procurava a toma pela hora exata, não a encontrava e criava-a outra vez. | O gerador considera existente qualquer toma do mesmo horário até 12 h depois da hora marcada (`contarNaJanela`). Teste de regressão `adiarUmaTomaNaoAFazReaparecer`. ✅ verificado no emulador |
 
-## Notas para o grupo
+## Notas técnicas
 
-- **N-1 (Elemento 1/2):** na lista "Hoje", uma toma pendente cuja hora já passou
-  aparece como "⏱ Em breve". Seria mais claro "Atrasada" ou "Por confirmar".
-- **N-2 (Elemento 1):** o repositório tem `desativarMedicamento` e `apagarConsulta`
-  (e os alarmes já reagem a ambos), mas nenhum ecrã os usa.
+- **N-1 (resolvida):** na lista "Hoje", uma toma pendente cuja hora já passou mostra `"⏱ Por confirmar"` a vermelho.
+- **N-2 (resolvida):** a suspensão de medicamentos (`AdicionarRemedioActivity`) e a eliminação/edição de consultas (`ConsultasActivity` / `MarcarConsultaActivity`) já estão disponíveis na interface e reagendam automaticamente os alarmes.
 - **N-3 (relatório):** sem a permissão de notificações, o Android não deixa a app
   mostrar nada a partir do alarme — nem a notificação nem o ecrã inteiro. A app
   avisa no arranque ("Sem notificações, os lembretes da medicação não vão tocar.").

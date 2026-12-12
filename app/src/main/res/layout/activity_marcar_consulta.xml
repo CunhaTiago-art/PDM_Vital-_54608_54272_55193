@@ -84,6 +84,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
+                android:baselineAligned="false"
                 android:orientation="horizontal">
 
                 <!-- Coluna Data -->
@@ -111,6 +112,7 @@
                         android:clickable="true"
                         android:focusable="false"
                         android:hint="dd/mm/aaaa"
+                        android:inputType="none"
                         android:minHeight="54dp"
                         android:paddingHorizontal="14dp"
                         android:textColor="@color/vital_navy"
@@ -142,6 +144,7 @@
                         android:clickable="true"
                         android:focusable="false"
                         android:hint="10:30"
+                        android:inputType="none"
                         android:minHeight="54dp"
                         android:paddingHorizontal="14dp"
                         android:textColor="@color/vital_navy"

@@ -16,6 +16,8 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.button.MaterialButton;
 
+import java.util.Locale;
+
 import pt.ubi.di.pdm.vital.data.model.MetricaSaude;
 import pt.ubi.di.pdm.vital.data.model.TipoMetrica;
 import pt.ubi.di.pdm.vital.ui.metricas.MetricasAdapter;
@@ -161,7 +163,8 @@ public class MetricasActivity extends AppCompatActivity {
         }
         if (valor < minimo || valor > maximo) {
             Toast.makeText(this,
-                    "Valor fora do esperado para " + tipo.getEtiqueta().toLowerCase()
+                    "Valor fora do esperado para "
+                            + tipo.getEtiqueta().toLowerCase(Locale.getDefault())
                             + " (entre " + minimo + " e " + maximo + ").",
                     Toast.LENGTH_LONG).show();
             return;

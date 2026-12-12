@@ -7,10 +7,12 @@ import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.core.content.ContextCompat;
+import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.RecyclerView;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 import pt.ubi.di.pdm.vital.R;
 import pt.ubi.di.pdm.vital.data.model.DuvidaResumo;
@@ -30,11 +32,40 @@ public class DuvidasAdapter extends RecyclerView.Adapter<DuvidasAdapter.LinhaVie
     }
 
     public void submeter(List<DuvidaResumo> novas) {
+        final List<DuvidaResumo> listaNova = novas == null
+                ? new ArrayList<>() : new ArrayList<>(novas);
+        final List<DuvidaResumo> listaAntiga = new ArrayList<>(duvidas);
+
+        DiffUtil.DiffResult diff = DiffUtil.calculateDiff(new DiffUtil.Callback() {
+            @Override
+            public int getOldListSize() {
+                return listaAntiga.size();
+            }
+
+            @Override
+            public int getNewListSize() {
+                return listaNova.size();
+            }
+
+            @Override
+            public boolean areItemsTheSame(int oldPos, int newPos) {
+                return listaAntiga.get(oldPos).duvida.getId()
+                        == listaNova.get(newPos).duvida.getId();
+            }
+
+            @Override
+            public boolean areContentsTheSame(int oldPos, int newPos) {
+                DuvidaResumo a = listaAntiga.get(oldPos);
+                DuvidaResumo b = listaNova.get(newPos);
+                return a.numRespostas == b.numRespostas
+                        && a.duvida.isResolvida() == b.duvida.isResolvida()
+                        && Objects.equals(a.duvida.getTitulo(), b.duvida.getTitulo());
+            }
+        });
+
         duvidas.clear();
-        if (novas != null) {
-            duvidas.addAll(novas);
-        }
-        notifyDataSetChanged();
+        duvidas.addAll(listaNova);
+        diff.dispatchUpdatesTo(this);
     }
 
     @NonNull

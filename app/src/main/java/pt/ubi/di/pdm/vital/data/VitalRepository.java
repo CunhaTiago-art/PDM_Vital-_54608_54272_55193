@@ -40,6 +40,7 @@ import pt.ubi.di.pdm.vital.data.model.TipoMensagem;
 import pt.ubi.di.pdm.vital.data.model.TipoMetrica;
 import pt.ubi.di.pdm.vital.data.model.TomaDeHoje;
 import pt.ubi.di.pdm.vital.util.DataUtil;
+import pt.ubi.di.pdm.vital.util.FotosUtil;
 
 /**
  * Ponto único de acesso aos dados. A interface nunca fala diretamente com os DAOs:
@@ -580,7 +581,10 @@ public class VitalRepository {
                     idoso.setPodeVerHistorial(true);
                     idoso.setNome(nomeIdoso.trim());
                     idoso.setDescricao(limparOpcional(descricaoIdoso));
-                    membroDao.inserir(idoso);
+                    long idNovoIdoso = membroDao.inserir(idoso);
+                    if (sessao.isIdoso()) {
+                        sessao.setMembroId(idNovoIdoso);
+                    }
                 } else {
                     idoso.setNome(nomeIdoso.trim());
                     idoso.setDescricao(limparOpcional(descricaoIdoso));
@@ -623,6 +627,73 @@ public class VitalRepository {
 
             sessao.setPerfilAtualizadoEm(System.currentTimeMillis());
             notificarPerfilAtualizado();
+        });
+    }
+
+    /**
+     * Atualiza (ou remove, se {@code novoCaminho == null}) a foto local do perfil
+     * apresentado no cartão da Comunidade (Cuidador ou Idoso), criando a linha
+     * correspondente se ainda não existir e apagando o ficheiro antigo.
+     */
+    public void atualizarFotoPerfil(boolean paraCuidador, String novoCaminho) {
+        executar("atualizar foto do perfil", () -> {
+            Membro alvo;
+            if (paraCuidador) {
+                alvo = null;
+                if (!sessao.isIdoso() && sessao.getMembroId() != 0) {
+                    Membro atual = membroDao.obterPorId(sessao.getMembroId());
+                    if (atual != null && atual.getPapel() == PapelMembro.CUIDADOR) {
+                        alvo = atual;
+                    }
+                }
+                if (alvo == null) {
+                    alvo = membroDao.obterCuidador();
+                }
+                if (alvo == null) {
+                    alvo = new Membro();
+                    alvo.setPapel(PapelMembro.CUIDADOR);
+                    String nome = sessao.getNomeCuidador();
+                    if (nome == null || nome.trim().isEmpty()) {
+                        nome = !sessao.isIdoso() ? sessao.getNome() : null;
+                    }
+                    alvo.setNome(nome != null && !nome.trim().isEmpty() ? nome.trim() : "Cuidador");
+                    alvo.setDescricao(limparOpcional(sessao.getDescricaoCuidador()));
+                    alvo.setPodeVerHistorial(true);
+                    alvo.setRecebeAvisos(true);
+                    alvo.setFotoUri(novoCaminho);
+                    long idNovo = membroDao.inserir(alvo);
+                    if (!sessao.isIdoso()) {
+                        sessao.setMembroId(idNovo);
+                    }
+                    return;
+                }
+            } else {
+                alvo = membroDao.obterIdoso();
+                if (alvo == null) {
+                    alvo = new Membro();
+                    alvo.setPapel(PapelMembro.IDOSO);
+                    String nome = sessao.getNomeIdoso();
+                    if (nome == null || nome.trim().isEmpty()) {
+                        nome = sessao.isIdoso() ? sessao.getNome() : null;
+                    }
+                    alvo.setNome(nome != null && !nome.trim().isEmpty() ? nome.trim() : "Idoso");
+                    alvo.setDescricao(limparOpcional(sessao.getDescricaoIdoso()));
+                    alvo.setPodeVerHistorial(true);
+                    alvo.setFotoUri(novoCaminho);
+                    long idNovo = membroDao.inserir(alvo);
+                    if (sessao.isIdoso()) {
+                        sessao.setMembroId(idNovo);
+                    }
+                    return;
+                }
+            }
+
+            String antiga = alvo.getFotoUri();
+            alvo.setFotoUri(novoCaminho);
+            membroDao.atualizar(alvo);
+            if (antiga != null && !antiga.equals(novoCaminho)) {
+                FotosUtil.apagarFoto(antiga);
+            }
         });
     }
 
@@ -720,7 +791,7 @@ public class VitalRepository {
     //  DÚVIDAS E AJUDA
     // ==================================================================
 
-    /** categoria = null mostra todas as dúvidas (chip "Todas"). */
+    /** categoria = null mostra todas as perguntas do ecrã Ajuda. */
     public LiveData<List<DuvidaResumo>> observarDuvidas(CategoriaDuvida categoria, String pesquisa) {
         String nome = categoria == null ? null : categoria.name();
         String texto = pesquisa == null ? "" : pesquisa.trim();
@@ -863,9 +934,6 @@ public class VitalRepository {
                 if (!"Idoso".equalsIgnoreCase(nome) && !nome.equals(idoso.getNome())) {
                     idoso.setNome(nome);
                     membroDao.atualizar(idoso);
-                } else if ("Idoso".equalsIgnoreCase(nome) && idoso.getNome() != null
-                        && !idoso.getNome().trim().isEmpty()) {
-                    sessao.atualizarNomeIdoso(idoso.getNome());
                 }
                 if (idoso.getNome() != null && !idoso.getNome().trim().isEmpty()) {
                     sessao.atualizarNomeIdoso(idoso.getNome());
@@ -878,9 +946,6 @@ public class VitalRepository {
                 if (!"Cuidador".equalsIgnoreCase(nome) && !nome.equals(cuidador.getNome())) {
                     cuidador.setNome(nome);
                     membroDao.atualizar(cuidador);
-                } else if ("Cuidador".equalsIgnoreCase(nome) && cuidador.getNome() != null
-                        && !cuidador.getNome().trim().isEmpty()) {
-                    sessao.atualizarNomeCuidador(cuidador.getNome());
                 }
                 if (cuidador.getNome() != null && !cuidador.getNome().trim().isEmpty()) {
                     sessao.atualizarNomeCuidador(cuidador.getNome());

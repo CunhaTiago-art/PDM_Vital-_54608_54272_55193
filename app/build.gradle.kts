@@ -65,7 +65,7 @@ dependencies {
     implementation(libs.constraintlayout)
     implementation(libs.material)
 
-    // Room - base de dados local SQLite (Elemento 2)
+    // Room - base de dados local SQLite (dados clínicos offline-first)
     implementation(libs.room.runtime)
     annotationProcessor(libs.room.compiler)
 
@@ -74,7 +74,7 @@ dependencies {
     implementation(libs.lifecycle.viewmodel)
     implementation(libs.recyclerview)
 
-    // Firebase - so para o chat e as duvidas; os dados clinicos nao saem do aparelho
+    // Firebase - apenas comunicação e identificação familiar (dados clínicos não saem do aparelho)
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.firestore)
     implementation(libs.firebase.auth)

@@ -3,7 +3,7 @@
     Regras de backup para Android 12 (API 31) e acima.
 
     A base de dados local guarda dados de saúde: prescrições, tomas
-    confirmadas, métricas (tensão, oxigénio, passos, água) e notas clínicas.
+    confirmadas, métricas (batimento cardíaco, oxigénio, passos, água), consultas e notas clínicas.
     O RGPD trata estes dados como categoria especial (Artigo 9), por isso
     nunca podem ir para um servidor — nem para o backup automático do Google,
     que por omissão copia as bases de dados da aplicação.

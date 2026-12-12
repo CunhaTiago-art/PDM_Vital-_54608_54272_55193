@@ -7,10 +7,12 @@ import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.core.content.ContextCompat;
+import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.RecyclerView;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 import pt.ubi.di.pdm.vital.R;
 import pt.ubi.di.pdm.vital.data.model.EstadoToma;
@@ -42,11 +44,40 @@ public class TomasHojeAdapter extends RecyclerView.Adapter<TomasHojeAdapter.Linh
     }
 
     public void submeter(List<TomaDeHoje> novas) {
+        final List<TomaDeHoje> listaNova = novas == null
+                ? new ArrayList<>() : new ArrayList<>(novas);
+        final List<TomaDeHoje> listaAntiga = new ArrayList<>(tomas);
+
+        DiffUtil.DiffResult diff = DiffUtil.calculateDiff(new DiffUtil.Callback() {
+            @Override
+            public int getOldListSize() {
+                return listaAntiga.size();
+            }
+
+            @Override
+            public int getNewListSize() {
+                return listaNova.size();
+            }
+
+            @Override
+            public boolean areItemsTheSame(int oldPos, int newPos) {
+                return listaAntiga.get(oldPos).registo.getId()
+                        == listaNova.get(newPos).registo.getId();
+            }
+
+            @Override
+            public boolean areContentsTheSame(int oldPos, int newPos) {
+                TomaDeHoje a = listaAntiga.get(oldPos);
+                TomaDeHoje b = listaNova.get(newPos);
+                return a.registo.getDataPrevista() == b.registo.getDataPrevista()
+                        && a.registo.getEstado() == b.registo.getEstado()
+                        && Objects.equals(a.getNomeCompleto(), b.getNomeCompleto());
+            }
+        });
+
         tomas.clear();
-        if (novas != null) {
-            tomas.addAll(novas);
-        }
-        notifyDataSetChanged();
+        tomas.addAll(listaNova);
+        diff.dispatchUpdatesTo(this);
     }
 
     @NonNull

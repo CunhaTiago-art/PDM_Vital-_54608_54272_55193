@@ -7,11 +7,13 @@ import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.core.content.ContextCompat;
+import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.RecyclerView;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 import pt.ubi.di.pdm.vital.R;
 import pt.ubi.di.pdm.vital.data.model.EventoHistorial;
@@ -21,13 +23,45 @@ import pt.ubi.di.pdm.vital.util.DataUtil;
 public class HistorialAdapter extends RecyclerView.Adapter<HistorialAdapter.LinhaViewHolder> {
 
     private final List<EventoHistorial> eventos = new ArrayList<>();
+    private LocalDate hoje = LocalDate.now();
 
     public void submeter(List<EventoHistorial> novos) {
+        hoje = LocalDate.now();
+        final List<EventoHistorial> listaNova = novos == null
+                ? new ArrayList<>() : new ArrayList<>(novos);
+        final List<EventoHistorial> listaAntiga = new ArrayList<>(eventos);
+
+        DiffUtil.DiffResult diff = DiffUtil.calculateDiff(new DiffUtil.Callback() {
+            @Override
+            public int getOldListSize() {
+                return listaAntiga.size();
+            }
+
+            @Override
+            public int getNewListSize() {
+                return listaNova.size();
+            }
+
+            @Override
+            public boolean areItemsTheSame(int oldPos, int newPos) {
+                EventoHistorial a = listaAntiga.get(oldPos);
+                EventoHistorial b = listaNova.get(newPos);
+                return a.dataHora == b.dataHora
+                        && Objects.equals(a.tipo, b.tipo)
+                        && Objects.equals(a.titulo, b.titulo);
+            }
+
+            @Override
+            public boolean areContentsTheSame(int oldPos, int newPos) {
+                EventoHistorial a = listaAntiga.get(oldPos);
+                EventoHistorial b = listaNova.get(newPos);
+                return Objects.equals(a.subtitulo, b.subtitulo);
+            }
+        });
+
         eventos.clear();
-        if (novos != null) {
-            eventos.addAll(novos);
-        }
-        notifyDataSetChanged();
+        eventos.addAll(listaNova);
+        diff.dispatchUpdatesTo(this);
     }
 
     @NonNull
@@ -73,7 +107,6 @@ public class HistorialAdapter extends RecyclerView.Adapter<HistorialAdapter.Linh
     /** "Hoje\n08:00", "Ontem\n21:00" ou "12 nov\n18:00". */
     private String descreverQuando(long millis) {
         LocalDate dia = DataUtil.paraDataHora(millis).toLocalDate();
-        LocalDate hoje = LocalDate.now();
 
         String etiqueta;
         if (dia.equals(hoje)) {

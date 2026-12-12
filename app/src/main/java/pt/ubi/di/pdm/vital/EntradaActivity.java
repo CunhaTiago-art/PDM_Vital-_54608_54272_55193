@@ -44,7 +44,7 @@ public class EntradaActivity extends AppCompatActivity {
         boolean trocarPerfil = getIntent().getBooleanExtra(EXTRA_TROCAR_PERFIL, false);
         String nomeGuardado = sessao.getNome();
 
-        // Se já houver sessão e não veio do botão "Trocar", entra direto no Dashboard
+        // Se já houver sessão e não veio de "Trocar de perfil" (Definições), entra direto no Dashboard
         if (!trocarPerfil && nomeGuardado != null && !nomeGuardado.trim().isEmpty()) {
             VitalApp app = (VitalApp) getApplication();
             app.getRepositorio().prepararSessao(null);
@@ -80,9 +80,12 @@ public class EntradaActivity extends AppCompatActivity {
         VitalRepository repositorio = ((VitalApp) getApplication()).getRepositorio();
         repositorio.observarIdoso().observe(this, idoso -> {
             if (idoso != null && idoso.getNome() != null && !idoso.getNome().trim().isEmpty()) {
-                nomeIdosoAtual = idoso.getNome().trim();
-                sessao.atualizarNomeIdoso(nomeIdosoAtual);
-                atualizarCartaoPerfisGuardados();
+                String novoNome = idoso.getNome().trim();
+                if (!novoNome.equals(nomeIdosoAtual)) {
+                    nomeIdosoAtual = novoNome;
+                    sessao.atualizarNomeIdoso(nomeIdosoAtual);
+                    atualizarCartaoPerfisGuardados();
+                }
                 if ("Idoso".equals(perfilSelecionado) && etNome.getText().toString().trim().isEmpty()) {
                     etNome.setText(nomeIdosoAtual);
                 }
@@ -91,9 +94,12 @@ public class EntradaActivity extends AppCompatActivity {
 
         repositorio.observarCuidador().observe(this, cuidador -> {
             if (cuidador != null && cuidador.getNome() != null && !cuidador.getNome().trim().isEmpty()) {
-                nomeCuidadorAtual = cuidador.getNome().trim();
-                sessao.atualizarNomeCuidador(nomeCuidadorAtual);
-                atualizarCartaoPerfisGuardados();
+                String novoNome = cuidador.getNome().trim();
+                if (!novoNome.equals(nomeCuidadorAtual)) {
+                    nomeCuidadorAtual = novoNome;
+                    sessao.atualizarNomeCuidador(nomeCuidadorAtual);
+                    atualizarCartaoPerfisGuardados();
+                }
                 if ("Cuidador".equals(perfilSelecionado) && etNome.getText().toString().trim().isEmpty()) {
                     etNome.setText(nomeCuidadorAtual);
                 }

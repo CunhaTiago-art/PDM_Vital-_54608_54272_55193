@@ -7,10 +7,12 @@ import android.widget.ImageView;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.RecyclerView;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 import pt.ubi.di.pdm.vital.R;
 import pt.ubi.di.pdm.vital.data.model.Horario;
@@ -38,11 +40,44 @@ public class MedicamentosAdapter
     }
 
     public void submeter(List<MedicamentoComHorarios> novos) {
+        final List<MedicamentoComHorarios> listaNova = novos == null
+                ? new ArrayList<>() : new ArrayList<>(novos);
+        final List<MedicamentoComHorarios> listaAntiga = new ArrayList<>(itens);
+
+        DiffUtil.DiffResult diff = DiffUtil.calculateDiff(new DiffUtil.Callback() {
+            @Override
+            public int getOldListSize() {
+                return listaAntiga.size();
+            }
+
+            @Override
+            public int getNewListSize() {
+                return listaNova.size();
+            }
+
+            @Override
+            public boolean areItemsTheSame(int oldPos, int newPos) {
+                return listaAntiga.get(oldPos).medicamento.getId()
+                        == listaNova.get(newPos).medicamento.getId();
+            }
+
+            @Override
+            public boolean areContentsTheSame(int oldPos, int newPos) {
+                MedicamentoComHorarios a = listaAntiga.get(oldPos);
+                MedicamentoComHorarios b = listaNova.get(newPos);
+                return Double.compare(a.medicamento.getQuantidadePorToma(),
+                        b.medicamento.getQuantidadePorToma()) == 0
+                        && a.medicamento.getDiasSemana() == b.medicamento.getDiasSemana()
+                        && Objects.equals(a.medicamento.getNome(), b.medicamento.getNome())
+                        && Objects.equals(a.medicamento.getDosagem(), b.medicamento.getDosagem())
+                        && Objects.equals(a.medicamento.getFotoUri(), b.medicamento.getFotoUri())
+                        && Objects.equals(descreverHorarios(a), descreverHorarios(b));
+            }
+        });
+
         itens.clear();
-        if (novos != null) {
-            itens.addAll(novos);
-        }
-        notifyDataSetChanged();
+        itens.addAll(listaNova);
+        diff.dispatchUpdatesTo(this);
     }
 
     @NonNull

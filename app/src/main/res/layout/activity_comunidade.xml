@@ -67,7 +67,7 @@
                     android:orientation="vertical"
                     android:padding="16dp">
 
-                    <!-- Foto + Nome do Idoso (clicáveis para editar) -->
+                    <!-- Foto e identificação do perfil (clicáveis para editar) -->
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -324,7 +324,7 @@
                 </com.google.android.material.card.MaterialCardView>
             </LinearLayout>
 
-            <!-- Grelha 2x2: Linha Inferior (Chat e Dúvidas e ajuda) -->
+            <!-- Grelha 2x2: Linha Inferior (Chat e Ajuda) -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"

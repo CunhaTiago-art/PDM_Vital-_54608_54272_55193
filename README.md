@@ -1,222 +1,149 @@
 # Vital+
 
-Miniprojeto de PDM — Desafio Societal 1: Autonomia, Saúde e Segurança na Palma da Mão.
+Miniprojeto de Programação para Dispositivos Móveis (PDM · UBI) — *Desafio Societal 1: Autonomia, Saúde e Segurança na Palma da Mão*.
 
-Aplicação Android para gestão de medicação de pessoas idosas, com uma rede de
-apoio de familiares, cuidadores e profissionais de saúde.
-
----
-
-## Como pôr a correr
-
-1. `Git → Update Project`
-2. `File → Sync Project with Gradle Files`
-3. Run
-
-O `google-services.json` está no repositório, por isso o Firebase funciona sem
-configuração adicional. Não é um segredo: vai dentro do APK de qualquer forma,
-e a segurança está nas regras do Firestore (`firestore.rules`).
-
-Na primeira execução a base de dados é criada e preenchida com dados de
-demonstração (3 medicamentos, 4 membros, consultas, chat e dúvidas), com datas
-calculadas a partir do dia em que se instala.
+Aplicação Android (*offline-first*) para gestão de medicação de pessoas idosas, com dois modos de utilização (**Idoso** e **Cuidador**), alarmes locais, lembretes de consultas, registo de métricas de saúde, contactos de emergência/SOS e rede de apoio familiar.
 
 ---
 
-## Onde ficam os dados
+## Requisitos, Versões e Dependências
 
-| | Onde | Porquê |
+| Componente | Versão |
+|---|---|
+| Linguagem | Java 11 |
+| Android Gradle Plugin (AGP) | `9.3.3` |
+| Gradle Wrapper | `9.5.0` |
+| `minSdk` / `compileSdk` / `targetSdk` | `29` (Android 10) / `37` / `37` |
+| AndroidX AppCompat | `1.8.0` |
+| Material Components | `1.14.0` |
+| Activity KTX | `1.13.0` |
+| ConstraintLayout | `2.2.2` |
+| RecyclerView | `1.3.2` |
+| Room (SQLite local, BD v5) | `2.6.1` |
+| Lifecycle (LiveData / ViewModel) | `2.8.7` |
+| Firebase BoM (`firebase-auth`, `firebase-firestore`) | `33.7.0` |
+| Google Services Plugin | `4.4.2` |
+| Testes (JUnit / AndroidX Test / Espresso) | `4.13.2` / `1.3.0` / `3.7.0` |
+
+As versões exatas estão centralizadas em [`gradle/libs.versions.toml`](gradle/libs.versions.toml).
+
+---
+
+## Como Instalar e Executar
+
+1. Clonar o repositório e abrir o projeto no **Android Studio** (JDK 17+ para o Gradle Daemon).
+2. O ficheiro `app/google-services.json` está incluído no repositório (configuração cliente pública da app Android, sem credenciais privadas; a segurança dos dados é garantida por [`firestore.rules`](firestore.rules)). Chaves de assinatura (`keystore.properties`, `*.jks`) ficam sempre fora do Git.
+3. Sincronizar o projeto (`File → Sync Project with Gradle Files`) ou compilar por linha de comandos:
+   ```powershell
+   .\gradlew.bat assembleDebug
+   ```
+4. Instalar e executar num telemóvel ou emulador Android 10+ (`API >= 29`):
+   ```powershell
+   .\gradlew.bat installDebug
+   ```
+
+### Dados de demonstração
+
+Na primeira execução, a base de dados Room é criada e preenchida automaticamente por `SeedData` com dados de exemplo com datas relativas ao dia atual:
+- **4 membros da rede de apoio** (Idoso *Maria Silva*, Filha *Ana*, Neto *Tiago* e *Enf. Carlos*);
+- **3 medicamentos** (*Ramipril 5 mg*, *Metformina 500 mg*, *Atorvastatina 20 mg*), respetivos horários e tomas geradas para os próximos 14 dias;
+- **3 consultas** (futuras e passada), **3 perguntas de Ajuda** com respostas, **1 nota no historial** e **7 dias de métricas de saúde**.
+
+Para testar o chat familiar entre dois dispositivos, basta criar/introduzir o mesmo **código de família** (6 caracteres) na entrada ou no ecrã **Comunidade**.
+
+---
+
+## Privacidade e Onde Ficam os Dados (RGPD · *Offline-first*)
+
+| Dados | Armazenamento | Justificação |
 |---|---|---|
-| Medicação, tomas, métricas, consultas, notas | **Só no telemóvel** (Room/SQLite) | São dados de saúde, categoria especial no RGPD |
-| Mensagens de chat, dúvidas, respostas | **Telemóvel + Firestore** | Só funcionam se chegarem a quem está longe |
+| Medicação, horários, tomas, métricas de saúde, consultas, notas e fotos locais | **Só no telemóvel** (Room/SQLite + `filesDir/fotos/`) | Dados de saúde (categoria especial no RGPD, Art. 9.º) |
+| Mensagens do chat, perguntas/respostas da Ajuda, nomes/descrições de identificação (`perfil/info`) e participantes removidos (`removidos`) | **Telemóvel + Cloud Firestore** | Necessário para comunicação e sincronização entre telemóveis da família |
 
-A app é *offline-first*: escreve sempre primeiro no Room e sincroniza depois.
-Sem rede nada falha — fica pendente e sobe no arranque seguinte.
+A aplicação escreve sempre primeiro no Room e sincroniza depois com o Firestore (autenticação anónima). Sem rede nada falha: o conteúdo fica pendente e sobe automaticamente assim que houver ligação. As regras de acesso da nuvem encontram-se em [`firestore.rules`](firestore.rules).
 
-### Backup automático
+### Exclusão do backup automático na nuvem
 
-"Só no telemóvel" obriga a desligar o backup automático do Android, que por
-omissão copia as bases de dados da aplicação para a conta Google do utilizador.
-As regras estão em `res/xml/`:
+Os ficheiros da base de dados clínica (`vital.db`, `-wal`, `-shm`, `-journal`) estão excluídos do backup na nuvem em:
+- `app/src/main/res/xml/data_extraction_rules.xml` (Android 12+): excluído de `<cloud-backup>`, mantendo `<device-transfer>` direto entre aparelhos.
+- `app/src/main/res/xml/backup_rules.xml` (Android 10–11): excluído do backup completo.
 
-- `data_extraction_rules.xml` (Android 12+) — o `vital.db` está excluído do
-  `<cloud-backup>` mas não do `<device-transfer>`: numa migração direta de
-  telemóvel para telemóvel o historial acompanha o utente, sem passar por
-  servidor nenhum.
-- `backup_rules.xml` (Android 10–11) — não existe essa separação, por isso o
-  `vital.db` fica excluído do backup todo.
-
-Os ficheiros `-wal`, `-shm` e `-journal` do SQLite são excluídos também,
-porque podem conter escritas que ainda não chegaram ao `.db`.
-
-Se algum dia a base de dados mudar de nome (`AppDatabase.NOME_BD`), estes dois
-ficheiros têm de mudar ao mesmo tempo — senão o backup volta a apanhá-la em
-silêncio.
+> Se `AppDatabase.NOME_BD` mudar de nome, ambos os ficheiros XML têm de ser atualizados em conjunto.
 
 ---
 
-## Como ligar um ecrã à base de dados
+## Arquitetura (MVVM)
 
-Nunca chamar o Room nem o Firebase diretamente a partir de uma Activity.
-O caminho é sempre **Activity → ViewModel → VitalRepository → Room**.
+Todas as `Activities` seguem estritamente o fluxo **`Activity → ViewModel → VitalRepository → Room (7 DAOs) / Firestore`**.
 
-O `ChatFamiliaActivity` é o exemplo mais completo. O padrão é este:
-
-```java
-// 1. ViewModel: pede ao repositório e guarda o LiveData
-public class XViewModel extends AndroidViewModel {
-    private final VitalRepository repositorio;
-    private final LiveData<List<Coisa>> coisas;
-
-    public XViewModel(@NonNull Application app) {
-        super(app);
-        repositorio = new VitalRepository(app);
-        coisas = repositorio.observarCoisas();
-    }
-
-    public LiveData<List<Coisa>> getCoisas() { return coisas; }
-    public void guardar(Coisa c) { repositorio.guardar(c); }
-}
-
-// 2. Activity: observa e deixa a lista atualizar-se sozinha
-modelo = new ViewModelProvider(this).get(XViewModel.class);
-modelo.getCoisas().observe(this, adaptador::submeter);
-```
-
-Não é preciso recarregar nada depois de gravar. O LiveData volta a correr a
-consulta sozinho quando a tabela muda.
-
-**As escritas nunca bloqueiam a interface:** o repositório envia-as para um
-executor próprio. Por isso os métodos de escrita não devolvem nada.
+- Todos os `ViewModels` partilham a mesma instância de `VitalRepository` através de `VitalApp.obterRepositorio(app)`.
+- As leituras expõem `LiveData` (atualização reativa da interface com `DiffUtil` nos adaptadores `RecyclerView`).
+- As escritas correm fora da thread principal (`AppDatabase.EXECUTOR`) e a descodificação/compressão de imagens corre num pool dedicado (`FotosUtil`) com cache LRU em memória.
+- **Poupança de bateria:** em primeiro plano o Firestore usa escutas em tempo real; ao passar para segundo plano pausa as escutas contínuas (após 5 s de margem) e delega a deteção de novas mensagens do chat ao `AgendadorChat` com recuo progressivo (`30 s → 2 min → 5 min → 15 min`), cancelado automaticamente quando as notificações são desligadas ou não existe família configurada.
 
 ---
 
-## O que o repositório oferece
+## Alarmes, Lembretes e Notificações
 
-Métodos principais de `VitalRepository`, por ecrã.
-
-### Dashboard
-- `observarProximaToma()` — a próxima toma por confirmar
-- `observarTomasDeHoje()` — lista "Hoje", já com nome e dosagem
-- `marcarComoTomada(registoId)` — regista a confirmação e o atraso, se houver
-- `estaNaHora(dataPrevista)` — se a toma já pode ser confirmada
-
-### Caixa de Remédios
-- `observarMedicamentos()` — prescrições com os horários de cada uma
-- `observarMedicamento(id)` — uma só, para o formulário de edição
-- `guardarMedicamento(med, horasEmMinutos)` — grava e gera logo as tomas
-- `desativarMedicamento(id)` — suspende sem apagar o historial
-
-### Historial
-- `observarHistorial(filtro)` — tomas, consultas e notas numa só lista
-  (`"TUDO"`, `"TOMA"`, `"CONSULTA"`, `"NOTA"`)
-- `observarSemana(deslocamento)` — contagens por dia; 0 = esta semana, -1 = a passada
-- `contarTomadasDaSemana()` / `contarTomasDaSemana()`
-- `adicionarNota(autorId, texto)`
-
-### Consultas
-- `observarProximaConsultaDetalhada()` — já com o nome do acompanhante
-- `observarConsultasFuturasDetalhadas()` / `observarConsultasPassadasDetalhadas()`
-- `guardarConsulta(consulta)`
-
-### Saúde
-- `observarUltimaMetrica(tipo)` — batimento e oxigénio
-- `observarTotalDeHoje(tipo)` — passos e água, somados pelo SQL
-- `registarMetrica(tipo, valor, origem)`
-
-### Comunidade, chat e dúvidas
-- `observarRedeDeApoio()` / `observarIdoso()`
-- `observarConversa()` / `enviarMensagem(...)` / `contarMensagensPorLer(meuId)`
-- `observarDuvidas(categoria, pesquisa)` — `categoria` a null mostra todas
-- `criarDuvida(...)` / `responder(...)` / `marcarDuvidaResolvida(id)`
-
-### Emergência
-- `observarContactosEmergencia()` — ordenados por `ordemEmergencia`
-- `obterContactoPrincipal(resultado)` — leitura pontual, com callback
-
----
-
-## Integração de UI Completa (Elemento 1 -> Elemento 2)
-
-**Feito:**
-A substituição dos textos falsos (hardcoded) nas Activities por chamadas aos `ViewModels` já está feita. Os ecrãs desenhados pelo Elemento 1 reagem agora à base de dados Room (Elemento 2) e atualizam sozinhos a interface. Os *Toasts* foram substituídos pelas ações definitivas (ex: confirmar uma toma ou enviar uma mensagem verdadeira).
-
-**O que falta fazer:**
-1. Gerar o APK final: Preparar a chave de release (`keystore.properties`), compilar e instalar a versão final num telemóvel para um último teste real (testes Beta de fim-a-fim).
-
----
-
-## Para quem vai fazer os alarmes
-
-As tomas **já estão todas geradas** na tabela `registo_tomas`, com data prevista
-e estado. Não é preciso calcular horários a partir das prescrições: o
-`GeradorDeTomas` corre no arranque da app e cria as tomas dos próximos 14 dias,
-respeitando os dias da semana de cada medicamento. Correr duas vezes não duplica.
-
-O que interessa:
-
-```java
-// Próxima toma a agendar (síncrono, chamar fora da thread principal)
-RegistoToma proxima = bd.registoTomaDao().obterProximaPendente(System.currentTimeMillis());
-
-// Abrir o ecrã de alarme para uma toma concreta
-Intent i = new Intent(contexto, AlertaAlarmeActivity.class);
-i.putExtra(AlertaAlarmeActivity.EXTRA_REGISTO_ID, proxima.getId());
-
-// Botão SOS: contacto principal, leitura pontual
-repositorio.obterContactoPrincipal(membro -> { /* ligar */ });
-
-// Lembretes de consultas (minutos de antecedência em lembreteMinutos)
-List<Consulta> futuras = bd.consultaDao().listarFuturas(System.currentTimeMillis());
-```
-
-O `AlertaAlarmeActivity` já aceita o `EXTRA_REGISTO_ID` e já confirma ou adia a
-toma na base de dados. Sem esse extra, usa a próxima toma pendente.
+Existem 3 canais dedicados de notificação, controláveis diretamente no ecrã **Definições**:
+1. **Lembretes de medicação (`NotificacoesToma`):** agendados via `AgendadorAlarmes` com `AlarmManager`, botões *JÁ TOMEI*, *ADIAR* e *SOS*, e ecrã inteiro sobre o bloqueio (`AlertaAlarmeActivity`).
+2. **Lembretes de consultas (`NotificacoesConsulta`):** agendados 1 hora, 1 dia ou 1 semana antes conforme escolhido.
+3. **Mensagens do chat (`NotificacoesChat`):** entregas imediatas em primeiro plano e verificações pontuais em segundo plano (`VerificadorChatReceiver`), mesmo com a app fechada ou após reinício (`ArranqueReceiver`).
 
 ---
 
 ## Testes
 
-```
-app/src/test/        19 testes — lógica pura, correm sem emulador
-app/src/androidTest/ 22 testes — base de dados em memória, precisam de emulador
+```powershell
+# Testes unitários (lógica pura, sem emulador)
+.\gradlew.bat testDebugUnitTest
+
+# Testes instrumentados (base de dados Room em memória; requer emulador ou telemóvel)
+.\gradlew.bat connectedDebugAndroidTest
+
+# Análise estática Android Lint
+.\gradlew.bat lintDebug
 ```
 
-Os testes não tocam na base de dados real nem dependem dos dados de
-demonstração: cada um constrói o que precisa.
+- **`app/src/test/` (35 testes unitários):** `AgendadorChatTest`, `DataUtilTest`, `DiasSemanaTest`, `DosesTest`, `LembretesConsultaTest`, `NotificacoesPreferenciasTest` e `PapelContactoTest`.
+- **`app/src/androidTest/` (23 testes instrumentados):** `BaseDeDadosTest` e `GeradorDeTomasTest` (correm sobre BD em memória, sem afetar dados reais).
+- **Plano de testes funcionais em dispositivo:** ver [`TESTES.md`](TESTES.md).
 
 ---
 
-## Gerar o APK final
+## Gerar o APK Final Assinado
 
-Só quando o código estiver fechado pelos três elementos. A assinatura já está
-configurada em `app/build.gradle.kts`; a chave (`vital-release.jks`) e as
-passwords (`keystore.properties`) ficam **fora do Git** — ver
-`keystore.properties.exemplo`.
+A configuração de assinatura encontra-se em `app/build.gradle.kts`. A chave (`.jks`) e as palavras-passe (`keystore.properties`) ficam **sempre fora do Git** (ver [`keystore.properties.exemplo`](keystore.properties.exemplo) e `.gitignore`).
 
-1. `Git → Update Project` e confirmar que ninguém tem alterações por enviar.
-2. Testes: `.\gradlew.bat test` e, com o emulador ligado, `.\gradlew.bat connectedAndroidTest`.
-3. Gerar: `.\gradlew.bat assembleRelease` → `app/build/outputs/apk/release/app-release.apk`
-   (se sair `app-release-unsigned.apk`, falta o `keystore.properties`).
-4. Confirmar a assinatura:
-   `& "$env:LOCALAPPDATA\Android\Sdk\build-tools\36.0.0\apksigner.bat" verify --print-certs app\build\outputs\apk\release\app-release.apk`
-5. Desinstalar a versão de debug do telemóvel, instalar o APK final e repetir
-   os casos F1/F2 do `TESTES.md`.
+1. Criar `keystore.properties` na raiz do projeto a partir de `keystore.properties.exemplo`.
+2. Executar testes: `.\gradlew.bat testDebugUnitTest` e `.\gradlew.bat connectedDebugAndroidTest`.
+3. Compilar release:
+   ```powershell
+   .\gradlew.bat assembleRelease
+   ```
+   O APK é gerado em `app/build/outputs/apk/release/app-release.apk`.
+4. Verificar assinatura:
+   ```powershell
+   & "$env:LOCALAPPDATA\Android\Sdk\build-tools\36.0.0\apksigner.bat" verify --print-certs app\build\outputs\apk\release\app-release.apk
+   ```
 
 ---
 
-## Estrutura
+## Estrutura do Código
 
-```
-data/
-  model/        entidades e enums
-  dao/          consultas (7 DAOs)
-  remote/       sincronização com o Firestore
-  AppDatabase   base de dados e migrações
-  VitalRepository  ponto único de acesso
-  GeradorDeTomas   prescrições -> tomas concretas
-  SeedData         dados de demonstração
-  SessionManager   quem está a usar o telemóvel
-ui/<ecrã>/      ViewModel e Adapter de cada ecrã
-util/           datas e dias da semana
+```text
+app/src/main/java/pt/ubi/di/pdm/vital/
+  *.java                 14 Activities + VitalApp
+  alarmes/               AgendadorAlarmes, AgendadorChat, Receivers e Notificações
+  data/
+    model/               Entidades Room, projeções e enums
+    dao/                 7 DAOs (Chat, Comunidade, Consulta, Medicamento, Membro, Métricas, Tomas)
+    remote/              SincronizacaoFirebase (Firestore + Auth anónimo)
+    AppDatabase          Base de dados Room (v5) e migrações 1→5
+    VitalRepository      Ponto único de acesso aos dados
+    GeradorDeTomas       Expansão de prescrições em tomas agendadas
+    SeedData             Dados iniciais de demonstração
+    SessionManager       Preferências de sessão, família e alertas
+  ui/<ecrã>/             ViewModels e Adapters (com DiffUtil)
+  util/                  Datas, dias da semana, doses, chamadas, fotos, enquadramento e seletor de hora
 ```

@@ -119,7 +119,12 @@ public final class AgendadorAlarmes {
         if (quando == 0) {
             alarmes.cancel(intencao);
         } else if (podeAgendarExato(alarmes)) {
-            alarmes.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, quando, intencao);
+            try {
+                alarmes.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, quando, intencao);
+            } catch (SecurityException e) {
+                alarmes.setWindow(AlarmManager.RTC_WAKEUP, quando, JANELA_INEXATA_MS, intencao);
+                Log.w(TAG, "Sem permissão de alarme exato; a usar janela inexata");
+            }
         } else {
             alarmes.setWindow(AlarmManager.RTC_WAKEUP, quando, JANELA_INEXATA_MS, intencao);
         }

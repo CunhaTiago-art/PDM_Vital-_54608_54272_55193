@@ -2,7 +2,9 @@ rules_version = '2';
 
 // Regras de segurança do Firestore — Vital+
 //
-// A nuvem guarda apenas conversa: mensagens de chat, dúvidas e respostas.
+// A nuvem guarda apenas comunicação e metadados familiares não clínicos:
+// mensagens de chat, dúvidas, respostas, perfil de identificação (nomes e descrições)
+// e lista de participantes removidos do grupo.
 // Os dados clínicos (medicação, tomas, métricas de saúde, consultas e notas)
 // nunca saem do telemóvel, por isso não existem aqui e não há nada a proteger.
 //

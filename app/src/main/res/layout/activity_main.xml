@@ -60,7 +60,7 @@
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintTop_toTopOf="@+id/cardLogoIcon" />
 
-    <!-- Barra de Perfil (Idoso vs. Cuidador) + Trocar -->
+    <!-- Barra de Perfil (Idoso vs. Cuidador) e botão de Definições -->
     <com.google.android.material.card.MaterialCardView
         android:id="@+id/cardBarraPerfil"
         android:layout_width="0dp"

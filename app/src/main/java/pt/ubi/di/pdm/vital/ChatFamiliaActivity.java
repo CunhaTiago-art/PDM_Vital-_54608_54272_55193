@@ -50,6 +50,7 @@ public class ChatFamiliaActivity extends AppCompatActivity {
     private MaterialButton btnGerirGrupo;
     private View cardGerirGrupo;
     private LinearLayout llMembrosGrupo;
+    private List<Membro> redeAtual;
     private boolean painelGrupoAberto;
 
     private final ActivityResultLauncher<Intent> lancarDitadoVoz =
@@ -97,6 +98,9 @@ public class ChatFamiliaActivity extends AppCompatActivity {
                 btnGerirGrupo.setText(painelGrupoAberto
                         ? "Fechar gestão do grupo ▴"
                         : "Gerir pessoas do grupo ▾");
+                if (painelGrupoAberto) {
+                    desenharListaGestaoGrupo(redeAtual);
+                }
             });
         }
 
@@ -108,8 +112,7 @@ public class ChatFamiliaActivity extends AppCompatActivity {
 
         modelo.getMensagens().observe(this, mensagens -> {
             long meuId = modelo.getMeuId();
-            adaptador.setMeuId(meuId);
-            adaptador.submeter(mensagens);
+            adaptador.submeter(mensagens, meuId);
             if (mensagens != null && !mensagens.isEmpty()) {
                 lista.post(() -> lista.scrollToPosition(adaptador.getItemCount() - 1));
                 for (MensagemComAutor item : mensagens) {
@@ -124,8 +127,9 @@ public class ChatFamiliaActivity extends AppCompatActivity {
 
         // ---------- Subtítulo e gestão do grupo ----------
         modelo.getRede().observe(this, membros -> {
+            redeAtual = membros;
             tvMembros.setText(descreverRede(membros));
-            if (modelo.isCuidador()) {
+            if (modelo.isCuidador() && painelGrupoAberto) {
                 desenharListaGestaoGrupo(membros);
             }
         });
@@ -149,9 +153,6 @@ public class ChatFamiliaActivity extends AppCompatActivity {
         });
 
         findViewById(R.id.btnVozChat).setOnClickListener(v -> iniciarDitadoVoz());
-
-        // Ao abrir o chat, as mensagens de outros membros deixam de estar por ler
-        modelo.marcarComoLido();
     }
 
     @Override

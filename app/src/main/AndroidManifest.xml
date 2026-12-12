@@ -2,11 +2,12 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- Necessária apenas para a sincronização do chat e das dúvidas.
+    <!-- Necessárias apenas para a sincronização familiar (chat, ajuda, perfil e removidos).
          Os dados clínicos nunca saem do aparelho. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
-    <!-- Alarmes da medicação (Elemento 3) -->
+    <!-- Alarmes da medicação, lembretes de consultas e notificações do chat -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.VIBRATE" />
@@ -96,10 +97,11 @@
                 android:resource="@xml/file_paths" />
         </provider>
 
-        <!-- Alarmes: disparo da toma, botões da notificação e reposição após reiniciar -->
+        <!-- Alarmes da medicação, ações das notificações, lembretes de consultas, chat em segundo plano e arranque -->
         <receiver android:name=".alarmes.AlarmeReceiver" android:exported="false" />
         <receiver android:name=".alarmes.AcaoTomaReceiver" android:exported="false" />
         <receiver android:name=".alarmes.LembreteConsultaReceiver" android:exported="false" />
+        <receiver android:name=".alarmes.VerificadorChatReceiver" android:exported="false" />
         <receiver
             android:name=".alarmes.ArranqueReceiver"
             android:exported="true">

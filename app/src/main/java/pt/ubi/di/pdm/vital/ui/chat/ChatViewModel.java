@@ -59,10 +59,6 @@ public class ChatViewModel extends AndroidViewModel {
         return sessao.getEtiquetaFamilia();
     }
 
-    public String getCodigoFamilia() {
-        return sessao.getCodigoFamilia();
-    }
-
     public boolean isCuidador() {
         return !sessao.isIdoso();
     }

@@ -12,7 +12,7 @@ public class ResumoDia {
     public int total;
     public int tomadas;
 
-    /** Verdadeiro quando o dia está completo (círculo preenchido no wireframe). */
+    /** Verdadeiro quando todas as tomas do dia foram confirmadas (círculo preenchido). */
     public boolean isCompleto() {
         return total > 0 && tomadas == total;
     }

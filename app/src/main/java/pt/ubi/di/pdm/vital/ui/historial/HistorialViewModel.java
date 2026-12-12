@@ -49,10 +49,26 @@ public class HistorialViewModel extends AndroidViewModel {
         sessao = repositorio.getSessao();
 
         eventos = Transformations.switchMap(filtro, repositorio::observarHistorial);
-        // Mudar de semana troca o intervalo de datas e o switchMap volta a consultar.
+        // Uma única consulta semanal alimenta os 7 círculos e o resumo ("X de Y tomas").
         semana = Transformations.switchMap(deslocamento, repositorio::observarSemana);
-        tomadas = Transformations.switchMap(deslocamento, repositorio::contarTomadasDaSemana);
-        total = Transformations.switchMap(deslocamento, repositorio::contarTomasDaSemana);
+        tomadas = Transformations.map(semana, dias -> {
+            int soma = 0;
+            if (dias != null) {
+                for (ResumoDia dia : dias) {
+                    soma += dia.tomadas;
+                }
+            }
+            return soma;
+        });
+        total = Transformations.map(semana, dias -> {
+            int soma = 0;
+            if (dias != null) {
+                for (ResumoDia dia : dias) {
+                    soma += dia.total;
+                }
+            }
+            return soma;
+        });
     }
 
     public LiveData<List<EventoHistorial>> getEventos() {

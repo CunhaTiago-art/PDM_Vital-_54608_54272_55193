@@ -72,6 +72,7 @@ public class MarcarConsultaActivity extends AppCompatActivity {
     private Long acompanhanteId;
     /** Botao que esta marcado, ou null se ainda ninguem foi escolhido. */
     private MaterialButton botaoAcompanhante;
+    private List<Membro> redeAtual;
     private int lembreteMinutos = LEMBRETE_DIA;
 
     private MaterialButton btnFilha;
@@ -149,13 +150,14 @@ public class MarcarConsultaActivity extends AppCompatActivity {
         // ---------- Quem acompanha ----------
         // Botões agrupados ("Filha/o" e "Neta/o") e "Outro…" para escolher qualquer membro.
         modelo.getRede().observe(this, rede -> {
+            redeAtual = rede;
             btnFilha.setOnClickListener(v -> escolherPorPapeis(
                     rede, "Filha/o", btnFilha, PapelMembro.FILHA, PapelMembro.FILHO));
             btnNeto.setOnClickListener(v -> escolherPorPapeis(
                     rede, "Neta/o", btnNeto, PapelMembro.NETA, PapelMembro.NETO));
             btnOutro.setOnClickListener(v -> escolherDaRede(rede));
+            mostrarAcompanhanteGuardado();
         });
-        // Nenhum acompanhante escolhido ainda: nenhum botão pintado.
         pintarAcompanhantes();
 
         // ---------- Lembrete ----------
@@ -217,38 +219,31 @@ public class MarcarConsultaActivity extends AppCompatActivity {
     }
 
     /**
-     * Marca o botão certo para o acompanhante que estava guardado.
-     *
-     * Só se sabe o papel dele depois de a rede chegar da base de dados, por
-     * isso isto espera por ela em vez de pintar às cegas.
+     * Marca o botão certo para o acompanhante que estava guardado, usando a rede
+     * já observada no ecrã (sem registar um segundo observador).
      */
     private void mostrarAcompanhanteGuardado() {
-        if (acompanhanteId == null) {
+        if (acompanhanteId == null || botaoAcompanhante != null || redeAtual == null) {
             return;
         }
-        modelo.getRede().observe(this, rede -> {
-            if (acompanhanteId == null || botaoAcompanhante != null || rede == null) {
-                return;
+        for (Membro membro : redeAtual) {
+            if (membro.getId() != acompanhanteId) {
+                continue;
             }
-            for (Membro membro : rede) {
-                if (membro.getId() != acompanhanteId) {
-                    continue;
-                }
-                // Os botões são grupos de papéis: Filha/o e Neta/o. Tudo o resto
-                // vive debaixo do "Outro…", que passa a mostrar o nome da pessoa.
-                PapelMembro papel = membro.getPapel();
-                if (papel == PapelMembro.FILHA || papel == PapelMembro.FILHO) {
-                    botaoAcompanhante = btnFilha;
-                } else if (papel == PapelMembro.NETA || papel == PapelMembro.NETO) {
-                    botaoAcompanhante = btnNeto;
-                } else {
-                    botaoAcompanhante = btnOutro;
-                    btnOutro.setText(membro.getNome());
-                }
-                pintarAcompanhantes();
-                return;
+            // Os botões são grupos de papéis: Filha/o e Neta/o. Tudo o resto
+            // vive debaixo do "Outro…", que passa a mostrar o nome da pessoa.
+            PapelMembro papel = membro.getPapel();
+            if (papel == PapelMembro.FILHA || papel == PapelMembro.FILHO) {
+                botaoAcompanhante = btnFilha;
+            } else if (papel == PapelMembro.NETA || papel == PapelMembro.NETO) {
+                botaoAcompanhante = btnNeto;
+            } else {
+                botaoAcompanhante = btnOutro;
+                btnOutro.setText(membro.getNome());
             }
-        });
+            pintarAcompanhantes();
+            return;
+        }
     }
 
     @Override
@@ -364,8 +359,8 @@ public class MarcarConsultaActivity extends AppCompatActivity {
     }
 
     /**
-     * "Outro…": lista a rede de apoio toda, para os papéis que não têm botão
-     * no wireframe. O idoso fica de fora, porque não se acompanha a si mesmo.
+     * "Outro…": lista a rede de apoio toda, para papéis sem botão direto.
+     * O idoso fica de fora, porque não se acompanha a si mesmo.
      */
     private void escolherDaRede(List<Membro> rede) {
         List<Membro> candidatos = new ArrayList<>();

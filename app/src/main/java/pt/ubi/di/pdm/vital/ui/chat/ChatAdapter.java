@@ -6,10 +6,12 @@ import android.view.ViewGroup;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.RecyclerView;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 import pt.ubi.di.pdm.vital.R;
 import pt.ubi.di.pdm.vital.data.model.MensagemComAutor;
@@ -18,7 +20,7 @@ import pt.ubi.di.pdm.vital.util.DataUtil;
 /**
  * Desenha a conversa. Usa dois layouts diferentes: as mensagens escritas neste
  * telemóvel vão para a direita (item_chat_enviado) e as dos outros para a
- * esquerda (item_chat_recebido), tal como no wireframe.
+ * esquerda (item_chat_recebido).
  */
 public class ChatAdapter extends RecyclerView.Adapter<ChatAdapter.BalaoViewHolder> {
 
@@ -32,16 +34,61 @@ public class ChatAdapter extends RecyclerView.Adapter<ChatAdapter.BalaoViewHolde
         if (this.meuId == meuId) {
             return;
         }
+        long anterior = this.meuId;
         this.meuId = meuId;
-        notifyDataSetChanged();
+        for (int i = 0; i < mensagens.size(); i++) {
+            long autor = mensagens.get(i).mensagem.getAutorId();
+            if (autor == anterior || autor == meuId) {
+                notifyItemChanged(i);
+            }
+        }
     }
 
     public void submeter(List<MensagemComAutor> novas) {
+        submeter(novas, this.meuId);
+    }
+
+    public void submeter(List<MensagemComAutor> novas, long novoMeuId) {
+        final List<MensagemComAutor> listaNova = novas == null
+                ? new ArrayList<>() : new ArrayList<>(novas);
+        final List<MensagemComAutor> listaAntiga = new ArrayList<>(mensagens);
+        final long idAntigo = this.meuId;
+        this.meuId = novoMeuId;
+
+        DiffUtil.DiffResult diff = DiffUtil.calculateDiff(new DiffUtil.Callback() {
+            @Override
+            public int getOldListSize() {
+                return listaAntiga.size();
+            }
+
+            @Override
+            public int getNewListSize() {
+                return listaNova.size();
+            }
+
+            @Override
+            public boolean areItemsTheSame(int oldPos, int newPos) {
+                return listaAntiga.get(oldPos).mensagem.getId()
+                        == listaNova.get(newPos).mensagem.getId();
+            }
+
+            @Override
+            public boolean areContentsTheSame(int oldPos, int newPos) {
+                MensagemComAutor a = listaAntiga.get(oldPos);
+                MensagemComAutor b = listaNova.get(newPos);
+                boolean eraMinha = a.mensagem.getAutorId() == idAntigo;
+                boolean ehMinha = b.mensagem.getAutorId() == novoMeuId;
+                return eraMinha == ehMinha
+                        && a.mensagem.getAutorId() == b.mensagem.getAutorId()
+                        && a.mensagem.getDataHora() == b.mensagem.getDataHora()
+                        && Objects.equals(a.autorNome, b.autorNome)
+                        && Objects.equals(a.mensagem.getTexto(), b.mensagem.getTexto());
+            }
+        });
+
         mensagens.clear();
-        if (novas != null) {
-            mensagens.addAll(novas);
-        }
-        notifyDataSetChanged();
+        mensagens.addAll(listaNova);
+        diff.dispatchUpdatesTo(this);
     }
 
     @Override

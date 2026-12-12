@@ -24,6 +24,7 @@ import androidx.lifecycle.ViewModelProvider;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 import pt.ubi.di.pdm.vital.data.SessionManager;
 import pt.ubi.di.pdm.vital.data.model.Membro;
@@ -64,26 +65,35 @@ public class EmergenciaActivity extends AppCompatActivity {
 
     private final ActivityResultLauncher<Uri> lancarCamara =
             registerForActivityResult(new ActivityResultContracts.TakePicture(), sucesso -> {
-                if (Boolean.TRUE.equals(sucesso) && ficheiroFotoCamara != null
-                        && membroEmEdicao != null
-                        && FotosUtil.comprimirFicheiro(ficheiroFotoCamara)) {
-                    guardarNovaFoto(membroEmEdicao, ficheiroFotoCamara.getAbsolutePath());
-                } else if (ficheiroFotoCamara != null && ficheiroFotoCamara.exists()) {
-                    FotosUtil.apagarFoto(ficheiroFotoCamara.getAbsolutePath());
+                File ficheiro = ficheiroFotoCamara;
+                Membro alvo = membroEmEdicao;
+                if (Boolean.TRUE.equals(sucesso) && ficheiro != null && alvo != null) {
+                    FotosUtil.comprimirFicheiroAsync(ficheiro, ok -> {
+                        if (Boolean.TRUE.equals(ok)) {
+                            guardarNovaFoto(alvo, ficheiro.getAbsolutePath());
+                        } else {
+                            FotosUtil.apagarFotoAsync(ficheiro.getAbsolutePath());
+                        }
+                    });
+                } else if (ficheiro != null) {
+                    FotosUtil.apagarFotoAsync(ficheiro.getAbsolutePath());
                 }
             });
 
     private final ActivityResultLauncher<String> lancarGaleria =
             registerForActivityResult(new ActivityResultContracts.GetContent(), uri -> {
-                if (uri == null || membroEmEdicao == null) {
+                Membro alvo = membroEmEdicao;
+                if (uri == null || alvo == null) {
                     return;
                 }
-                String caminho = FotosUtil.copiarDaGaleria(this, uri, "contacto");
-                if (caminho != null) {
-                    guardarNovaFoto(membroEmEdicao, caminho);
-                } else {
-                    Toast.makeText(this, "Não foi possível carregar a foto.", Toast.LENGTH_SHORT).show();
-                }
+                FotosUtil.copiarDaGaleriaAsync(this, uri, "contacto", caminho -> {
+                    if (caminho != null) {
+                        guardarNovaFoto(alvo, caminho);
+                    } else if (!isFinishing()) {
+                        Toast.makeText(this, "Não foi possível carregar a foto.",
+                                Toast.LENGTH_SHORT).show();
+                    }
+                });
             });
 
     @Override
@@ -273,7 +283,7 @@ public class EmergenciaActivity extends AppCompatActivity {
             View cardFoto = item.findViewById(R.id.cardFotoContactoExtra);
             View btnLigar = item.findViewById(R.id.btnLigarContactoExtra);
 
-            tvPapel.setText(etiquetaPapelContacto(membro.getPapel()).toUpperCase());
+            tvPapel.setText(etiquetaPapelContacto(membro.getPapel()).toUpperCase(Locale.getDefault()));
             tvNome.setText(membro.getNome());
             tvNumero.setText(texto(membro.getTelefone()));
             FotosUtil.mostrarFotoOuPlaceholder(ivFoto, tvFoto, membro.getFotoUri());
@@ -332,7 +342,7 @@ public class EmergenciaActivity extends AppCompatActivity {
         membro.setFotoUri(novoCaminho);
         modelo.guardarMembro(membro);
         if (antiga != null && !antiga.equals(novoCaminho)) {
-            FotosUtil.apagarFoto(antiga);
+            FotosUtil.apagarFotoAsync(antiga);
         }
     }
 

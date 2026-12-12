@@ -6,7 +6,7 @@ import androidx.room.ForeignKey;
 import androidx.room.Index;
 import androidx.room.PrimaryKey;
 
-/** Pergunta colocada no ecrã "Dúvidas e ajuda". */
+/** Pergunta colocada no ecrã Ajuda. */
 @Entity(tableName = "duvidas",
         indices = {@Index("autorId"), @Index("categoria"), @Index("dataHora"),
                    @Index(value = "idRemoto", unique = true)},

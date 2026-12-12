@@ -1,5 +1,6 @@
 package pt.ubi.di.pdm.vital;
 
+import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.graphics.Typeface;
 import android.net.Uri;
@@ -29,6 +30,7 @@ import com.google.android.material.card.MaterialCardView;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 import pt.ubi.di.pdm.vital.data.SessionManager;
 import pt.ubi.di.pdm.vital.data.model.Membro;
@@ -77,28 +79,34 @@ public class ComunidadeActivity extends AppCompatActivity {
 
     private final ActivityResultLauncher<Uri> lancarCamara =
             registerForActivityResult(new ActivityResultContracts.TakePicture(), sucesso -> {
-                Membro alvo = membroFotoAtual();
-                if (Boolean.TRUE.equals(sucesso) && ficheiroFotoCamara != null
-                        && alvo != null
-                        && FotosUtil.comprimirFicheiro(ficheiroFotoCamara)) {
-                    guardarNovaFotoPerfil(alvo, ficheiroFotoCamara.getAbsolutePath());
-                } else if (ficheiroFotoCamara != null && ficheiroFotoCamara.exists()) {
-                    FotosUtil.apagarFoto(ficheiroFotoCamara.getAbsolutePath());
+                File ficheiro = ficheiroFotoCamara;
+                if (Boolean.TRUE.equals(sucesso) && ficheiro != null) {
+                    FotosUtil.comprimirFicheiroAsync(ficheiro, ok -> {
+                        if (Boolean.TRUE.equals(ok)) {
+                            modelo.atualizarFotoPerfil(modoCuidador, ficheiro.getAbsolutePath());
+                        } else {
+                            FotosUtil.apagarFotoAsync(ficheiro.getAbsolutePath());
+                        }
+                    });
+                } else if (ficheiro != null) {
+                    FotosUtil.apagarFotoAsync(ficheiro.getAbsolutePath());
                 }
             });
 
     private final ActivityResultLauncher<String> lancarGaleria =
             registerForActivityResult(new ActivityResultContracts.GetContent(), uri -> {
-                Membro alvo = membroFotoAtual();
-                if (uri == null || alvo == null) {
+                if (uri == null) {
                     return;
                 }
-                String caminho = FotosUtil.copiarDaGaleria(this, uri, modoCuidador ? "cuidador" : "idoso");
-                if (caminho != null) {
-                    guardarNovaFotoPerfil(alvo, caminho);
-                } else {
-                    Toast.makeText(this, "Não foi possível carregar a foto.", Toast.LENGTH_SHORT).show();
-                }
+                FotosUtil.copiarDaGaleriaAsync(this, uri, modoCuidador ? "cuidador" : "idoso",
+                        caminho -> {
+                            if (caminho != null) {
+                                modelo.atualizarFotoPerfil(modoCuidador, caminho);
+                            } else if (!isFinishing()) {
+                                Toast.makeText(this, "Não foi possível carregar a foto.",
+                                        Toast.LENGTH_SHORT).show();
+                            }
+                        });
             });
 
     @Override
@@ -189,16 +197,16 @@ public class ComunidadeActivity extends AppCompatActivity {
                         ? "Sem registos"
                         : Math.round(batimento.getValor()) + " bpm · última medição"));
 
+        findViewById(R.id.cardFotoIdoso).setOnClickListener(v -> mostrarDialogoFotoPerfil());
+        findViewById(R.id.layoutInfoIdoso).setOnClickListener(v -> {
+            if (modoCuidador) {
+                mostrarDialogoEditarIdentificacao();
+            } else {
+                mostrarDialogoEditarPerfilIdoso();
+            }
+        });
+
         if (modoCuidador) {
-            findViewById(R.id.cardFotoIdoso).setOnClickListener(v -> {
-                Membro alvo = membroFotoAtual();
-                if (alvo != null) {
-                    mostrarDialogoFotoPerfil(alvo);
-                } else {
-                    mostrarDialogoEditarIdentificacao();
-                }
-            });
-            findViewById(R.id.layoutInfoIdoso).setOnClickListener(v -> mostrarDialogoEditarIdentificacao());
             tvCodigoFamilia.setOnClickListener(v -> mostrarDialogoCodigoFamilia());
             btnConvidar.setOnClickListener(v -> mostrarOpcoesConvidar());
         }
@@ -231,10 +239,7 @@ public class ComunidadeActivity extends AppCompatActivity {
     // ---------- Cartão de Identificação (Idoso e Cuidador) ----------
 
     private Membro membroFotoAtual() {
-        if (modoCuidador && cuidadorAtual != null) {
-            return cuidadorAtual;
-        }
-        return idosoAtual;
+        return modoCuidador ? cuidadorAtual : idosoAtual;
     }
 
     private String nomeIdosoEfetivo() {
@@ -299,15 +304,14 @@ public class ComunidadeActivity extends AppCompatActivity {
             tvResumoSecundario.setText(resumoIdoso);
             tvResumoSecundario.setVisibility(View.VISIBLE);
 
-            String foto = cuidadorAtual != null ? cuidadorAtual.getFotoUri()
-                    : (idosoAtual != null ? idosoAtual.getFotoUri() : null);
+            String foto = cuidadorAtual != null ? cuidadorAtual.getFotoUri() : null;
             FotosUtil.mostrarFotoOuPlaceholder(ivFotoPerfil, tvFotoPerfil, foto);
         } else {
-            tvRelacao.setText(relacao);
+            tvRelacao.setText(relacao + "  ·  Editar");
             tvNomePrincipal.setText(nomeIdoso);
             tvDescricaoPerfil.setText(descIdoso != null
                     ? descIdoso
-                    : "Idoso · Rede de apoio familiar");
+                    : "Toque para adicionar uma breve descrição");
             tvResumoSecundario.setVisibility(View.GONE);
 
             FotosUtil.mostrarFotoOuPlaceholder(
@@ -323,42 +327,94 @@ public class ComunidadeActivity extends AppCompatActivity {
         }
     }
 
-    private void mostrarDialogoFotoPerfil(Membro alvo) {
+    private void mostrarDialogoFotoPerfil() {
+        Membro alvo = membroFotoAtual();
+        String fotoAtual = alvo == null ? null : alvo.getFotoUri();
+        String nomeAlvo;
+        if (alvo != null && alvo.getNome() != null && !alvo.getNome().trim().isEmpty()) {
+            nomeAlvo = alvo.getNome().trim();
+        } else if (modoCuidador) {
+            String nc = nomeCuidadorEfetivo();
+            nomeAlvo = nc != null ? nc : "Cuidador";
+        } else {
+            nomeAlvo = nomeIdosoEfetivo();
+        }
+
         List<String> opcoes = new ArrayList<>();
         opcoes.add("Tirar foto");
         opcoes.add("Escolher da galeria");
-        if (alvo.getFotoUri() != null && !alvo.getFotoUri().trim().isEmpty()) {
+        if (fotoAtual != null && !fotoAtual.trim().isEmpty()) {
             opcoes.add("Remover foto");
         }
 
         new AlertDialog.Builder(this)
-                .setTitle("Foto de " + alvo.getNome())
+                .setTitle("Foto de " + nomeAlvo)
                 .setItems(opcoes.toArray(new String[0]), (d, qual) -> {
                     if (qual == 0) {
                         ficheiroFotoCamara = FotosUtil.criarFicheiroFoto(
                                 this, modoCuidador ? "cuidador" : "idoso");
                         Uri uri = FotosUtil.uriParaFicheiro(this, ficheiroFotoCamara);
-                        lancarCamara.launch(uri);
+                        try {
+                            lancarCamara.launch(uri);
+                        } catch (ActivityNotFoundException e) {
+                            FotosUtil.apagarFotoAsync(ficheiroFotoCamara.getAbsolutePath());
+                            Toast.makeText(this, "Câmara não disponível neste telemóvel.",
+                                    Toast.LENGTH_SHORT).show();
+                        }
                     } else if (qual == 1) {
-                        lancarGaleria.launch("image/*");
+                        try {
+                            lancarGaleria.launch("image/*");
+                        } catch (ActivityNotFoundException e) {
+                            Toast.makeText(this, "Galeria não disponível neste telemóvel.",
+                                    Toast.LENGTH_SHORT).show();
+                        }
                     } else if (qual == 2) {
-                        guardarNovaFotoPerfil(alvo, null);
+                        modelo.atualizarFotoPerfil(modoCuidador, null);
                     }
                 })
                 .setNegativeButton("Cancelar", null)
                 .show();
     }
 
-    private void guardarNovaFotoPerfil(Membro alvo, String novoCaminho) {
-        if (alvo == null) {
-            return;
-        }
-        String antiga = alvo.getFotoUri();
-        alvo.setFotoUri(novoCaminho);
-        modelo.guardarMembro(alvo);
-        if (antiga != null && !antiga.equals(novoCaminho)) {
-            FotosUtil.apagarFoto(antiga);
-        }
+    private void mostrarDialogoEditarPerfilIdoso() {
+        int pad = dp(20);
+        ScrollView scroll = new ScrollView(this);
+        LinearLayout container = new LinearLayout(this);
+        container.setOrientation(LinearLayout.VERTICAL);
+        container.setPadding(pad, dp(12), pad, dp(4));
+        scroll.addView(container);
+
+        container.addView(criarEtiqueta("O meu nome"));
+        String nomeIdoso = (idosoAtual != null && idosoAtual.getNome() != null)
+                ? idosoAtual.getNome() : sessao.getNomeIdoso();
+        EditText etNomeIdoso = criarCampo("Ex.: Maria Silva",
+                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS,
+                nomeIdoso);
+        container.addView(etNomeIdoso);
+
+        container.addView(criarEtiqueta("Breve descrição"));
+        EditText etDescIdoso = criarCampo("Ex.: Prefere tomar os remédios às refeições",
+                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES | InputType.TYPE_TEXT_FLAG_MULTI_LINE,
+                descricaoIdosoEfetiva());
+        etDescIdoso.setMaxLines(3);
+        container.addView(etDescIdoso);
+
+        new AlertDialog.Builder(this)
+                .setTitle("Editar o meu perfil")
+                .setView(scroll)
+                .setNeutralButton("Alterar foto", (d, w) -> mostrarDialogoFotoPerfil())
+                .setNegativeButton("Cancelar", null)
+                .setPositiveButton("Guardar", (d, w) -> {
+                    String novoNomeIdoso = etNomeIdoso.getText().toString().trim();
+                    if (novoNomeIdoso.isEmpty()) {
+                        Toast.makeText(this, "Indique o seu nome.", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    String novaDescIdoso = etDescIdoso.getText().toString().trim();
+                    modelo.atualizarPerfisIdentificacao(novoNomeIdoso, novaDescIdoso, null, null);
+                    Toast.makeText(this, "Perfil atualizado.", Toast.LENGTH_SHORT).show();
+                })
+                .show();
     }
 
     private void mostrarDialogoEditarIdentificacao() {
@@ -402,6 +458,7 @@ public class ComunidadeActivity extends AppCompatActivity {
         new AlertDialog.Builder(this)
                 .setTitle("Editar identificação")
                 .setView(scroll)
+                .setNeutralButton("Alterar foto", (d, w) -> mostrarDialogoFotoPerfil())
                 .setNegativeButton("Cancelar", null)
                 .setPositiveButton("Guardar", (d, w) -> {
                     String novoNomeIdoso = etNomeIdoso.getText().toString().trim();
@@ -588,7 +645,7 @@ public class ComunidadeActivity extends AppCompatActivity {
                         + " da rede de apoio? As mensagens, notas e dúvidas desta pessoa serão apagadas.")
                 .setNegativeButton("Cancelar", null)
                 .setPositiveButton("Remover", (d, w) -> {
-                    FotosUtil.apagarFoto(membro.getFotoUri());
+                    FotosUtil.apagarFotoAsync(membro.getFotoUri());
                     modelo.apagarMembro(membro);
                     Toast.makeText(this, "Membro removido.", Toast.LENGTH_SHORT).show();
                 })
@@ -672,7 +729,7 @@ public class ComunidadeActivity extends AppCompatActivity {
                 .setView(container)
                 .setNegativeButton("Cancelar", null)
                 .setNeutralButton("Partilhar código", (d, w) -> {
-                    String codigo = etCodigo.getText().toString().trim().toUpperCase();
+                    String codigo = etCodigo.getText().toString().trim().toUpperCase(Locale.ROOT);
                     if (codigo.isEmpty()) {
                         codigo = SessionManager.gerarCodigoFamilia();
                     }
@@ -686,7 +743,7 @@ public class ComunidadeActivity extends AppCompatActivity {
                     startActivity(Intent.createChooser(partilha, "Partilhar código da família"));
                 })
                 .setPositiveButton("Guardar", (d, w) -> {
-                    String codigo = etCodigo.getText().toString().trim().toUpperCase();
+                    String codigo = etCodigo.getText().toString().trim().toUpperCase(Locale.ROOT);
                     if (codigo.isEmpty()) {
                         Toast.makeText(this, "Indique ou gere um código.", Toast.LENGTH_SHORT).show();
                         return;

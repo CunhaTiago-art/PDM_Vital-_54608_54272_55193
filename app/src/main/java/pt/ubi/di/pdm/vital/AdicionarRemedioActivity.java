@@ -27,7 +27,6 @@ import java.util.List;
 
 import pt.ubi.di.pdm.vital.data.model.Horario;
 import pt.ubi.di.pdm.vital.data.model.Medicamento;
-import pt.ubi.di.pdm.vital.data.model.MedicamentoComHorarios;
 import pt.ubi.di.pdm.vital.ui.caixa.CaixaViewModel;
 import pt.ubi.di.pdm.vital.util.DataUtil;
 import pt.ubi.di.pdm.vital.util.Doses;
@@ -72,12 +71,18 @@ public class AdicionarRemedioActivity extends AppCompatActivity {
 
     private final ActivityResultLauncher<Uri> lancarCamara =
             registerForActivityResult(new ActivityResultContracts.TakePicture(), sucesso -> {
-                if (Boolean.TRUE.equals(sucesso) && ficheiroFotoCamara != null
-                        && FotosUtil.comprimirFicheiro(ficheiroFotoCamara)) {
-                    fotoUriAtual = ficheiroFotoCamara.getAbsolutePath();
-                    atualizarPreviewFoto();
-                } else if (ficheiroFotoCamara != null && ficheiroFotoCamara.exists()) {
-                    FotosUtil.apagarFoto(ficheiroFotoCamara.getAbsolutePath());
+                File ficheiro = ficheiroFotoCamara;
+                if (Boolean.TRUE.equals(sucesso) && ficheiro != null) {
+                    FotosUtil.comprimirFicheiroAsync(ficheiro, ok -> {
+                        if (Boolean.TRUE.equals(ok)) {
+                            fotoUriAtual = ficheiro.getAbsolutePath();
+                            atualizarPreviewFoto();
+                        } else {
+                            FotosUtil.apagarFotoAsync(ficheiro.getAbsolutePath());
+                        }
+                    });
+                } else if (ficheiro != null) {
+                    FotosUtil.apagarFotoAsync(ficheiro.getAbsolutePath());
                 }
             });
 
@@ -86,13 +91,15 @@ public class AdicionarRemedioActivity extends AppCompatActivity {
                 if (uri == null) {
                     return;
                 }
-                String caminho = FotosUtil.copiarDaGaleria(this, uri, "med");
-                if (caminho != null) {
-                    fotoUriAtual = caminho;
-                    atualizarPreviewFoto();
-                } else {
-                    Toast.makeText(this, "Não foi possível carregar a foto.", Toast.LENGTH_SHORT).show();
-                }
+                FotosUtil.copiarDaGaleriaAsync(this, uri, "med", caminho -> {
+                    if (caminho != null) {
+                        fotoUriAtual = caminho;
+                        atualizarPreviewFoto();
+                    } else if (!isFinishing()) {
+                        Toast.makeText(this, "Não foi possível carregar a foto.",
+                                Toast.LENGTH_SHORT).show();
+                    }
+                });
             });
 
     @Override
@@ -306,7 +313,7 @@ public class AdicionarRemedioActivity extends AppCompatActivity {
 
         modelo.guardar(med, new ArrayList<>(minutos));
         if (fotoUriOriginal != null && !fotoUriOriginal.equals(fotoUriAtual)) {
-            FotosUtil.apagarFoto(fotoUriOriginal);
+            FotosUtil.apagarFotoAsync(fotoUriOriginal);
         }
         Toast.makeText(this, "Medicamento guardado.", Toast.LENGTH_SHORT).show();
         finish();
@@ -340,7 +347,7 @@ public class AdicionarRemedioActivity extends AppCompatActivity {
 
     private void atualizarPreviewFoto() {
         FotosUtil.mostrarFotoOuPlaceholder(ivFotoMed, tvFotoPlaceholder, fotoUriAtual);
-        boolean temFoto = ivFotoMed != null && ivFotoMed.getVisibility() == View.VISIBLE;
+        boolean temFoto = fotoUriAtual != null && !fotoUriAtual.trim().isEmpty();
         if (btnEscolherFoto != null) {
             btnEscolherFoto.setText(temFoto ? "Alterar foto" : "Adicionar foto");
         }

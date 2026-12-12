@@ -3,8 +3,8 @@ package pt.ubi.di.pdm.vital.data.model;
 import androidx.room.Embedded;
 
 /**
- * Mensagem de chat já com o nome e o papel de quem a escreveu,
- * para o adapter distinguir item_chat_enviado de item_chat_recebido.
+ * Mensagem de chat acompanhada do nome e do papel do autor, para mostrar o
+ * remetente sem fazer uma consulta extra por linha.
  */
 public class MensagemComAutor {
 

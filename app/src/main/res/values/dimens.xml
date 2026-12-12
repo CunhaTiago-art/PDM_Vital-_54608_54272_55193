@@ -2,7 +2,6 @@
 <resources>
     <!-- Tipografia Acessível (Uso de 'sp' para escalar com as definições do telemóvel) -->
     <dimen name="text_size_normal">20sp</dimen>
-    <dimen name="text_size_title">28sp</dimen>
     <dimen name="text_size_hero">48sp</dimen> <!-- Gigante para mostrar a hora do medicamento -->
 
     <!-- Zonas de Toque (Touch Targets - Acessibilidade Motora) -->
@@ -11,5 +10,4 @@
     <!-- Espaçamentos e Margens -->
     <dimen name="margin_standard">16dp</dimen>
     <dimen name="margin_large">24dp</dimen>
-    <dimen name="corner_radius">12dp</dimen> <!-- Para arredondar ligeiramente os cartões e botões -->
 </resources>

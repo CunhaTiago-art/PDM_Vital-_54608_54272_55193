@@ -6,6 +6,7 @@ import android.view.ViewGroup;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.RecyclerView;
 
 import java.time.LocalDate;
@@ -20,13 +21,43 @@ import pt.ubi.di.pdm.vital.util.DataUtil;
 public class MetricasAdapter extends RecyclerView.Adapter<MetricasAdapter.LinhaViewHolder> {
 
     private final List<MetricaSaude> metricas = new ArrayList<>();
+    private LocalDate hoje = LocalDate.now();
 
     public void submeter(List<MetricaSaude> novas) {
+        hoje = LocalDate.now();
+        final List<MetricaSaude> listaNova = novas == null
+                ? new ArrayList<>() : new ArrayList<>(novas);
+        final List<MetricaSaude> listaAntiga = new ArrayList<>(metricas);
+
+        DiffUtil.DiffResult diff = DiffUtil.calculateDiff(new DiffUtil.Callback() {
+            @Override
+            public int getOldListSize() {
+                return listaAntiga.size();
+            }
+
+            @Override
+            public int getNewListSize() {
+                return listaNova.size();
+            }
+
+            @Override
+            public boolean areItemsTheSame(int oldPos, int newPos) {
+                return listaAntiga.get(oldPos).getId() == listaNova.get(newPos).getId();
+            }
+
+            @Override
+            public boolean areContentsTheSame(int oldPos, int newPos) {
+                MetricaSaude a = listaAntiga.get(oldPos);
+                MetricaSaude b = listaNova.get(newPos);
+                return a.getDataHora() == b.getDataHora()
+                        && a.getTipo() == b.getTipo()
+                        && Double.compare(a.getValor(), b.getValor()) == 0;
+            }
+        });
+
         metricas.clear();
-        if (novas != null) {
-            metricas.addAll(novas);
-        }
-        notifyDataSetChanged();
+        metricas.addAll(listaNova);
+        diff.dispatchUpdatesTo(this);
     }
 
     @NonNull
@@ -53,7 +84,6 @@ public class MetricasAdapter extends RecyclerView.Adapter<MetricasAdapter.LinhaV
 
     private String descreverQuando(long millis) {
         LocalDate dia = DataUtil.paraDataHora(millis).toLocalDate();
-        LocalDate hoje = LocalDate.now();
 
         String etiqueta;
         if (dia.equals(hoje)) {

@@ -63,7 +63,7 @@ public class HistorialActivity extends AppCompatActivity {
         btnConsultas = findViewById(R.id.btnFiltroConsultas);
         btnNotas = findViewById(R.id.btnFiltroNotas);
 
-        // Segunda a domingo, pela mesma ordem dos círculos no wireframe
+        // Segunda a domingo, pela ordem dos 7 círculos do resumo semanal
         circulos = new TextView[]{
                 findViewById(R.id.tvDiaSeg), findViewById(R.id.tvDiaTer),
                 findViewById(R.id.tvDiaQua), findViewById(R.id.tvDiaQui),
@@ -115,7 +115,7 @@ public class HistorialActivity extends AppCompatActivity {
         btnSemanaSeguinte.setAlpha(pode ? 1f : 0.3f);
     }
 
-    /** "18 de 21 tomas" — os dois números vêm de consultas separadas. */
+    /** "18 de 21 tomas" — derivado do resumo semanal da base de dados. */
     private void atualizarResumo(TextView alvo) {
         Integer tomadas = modelo.getTomadas().getValue();
         Integer total = modelo.getTotal().getValue();

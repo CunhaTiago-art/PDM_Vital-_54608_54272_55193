@@ -6,6 +6,7 @@ import android.content.SharedPreferences;
 import java.security.SecureRandom;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.Locale;
 import java.util.Set;
 
 import pt.ubi.di.pdm.vital.data.model.PapelMembro;
@@ -49,6 +50,7 @@ public class SessionManager {
     private static final String UIDS_BLOQUEADOS_CHAT = "uids_bloqueados_chat";
     private static final String ULTIMA_MSG_NOTIFICADA_IDOSO = "ultima_msg_notificada_idoso";
     private static final String ULTIMA_MSG_NOTIFICADA_CUIDADOR = "ultima_msg_notificada_cuidador";
+    private static final String ULTIMA_DATA_CHAT_REMOTO = "ultima_data_chat_remoto";
 
     /** Caracteres do código de família: sem I, O, 0 e 1, que se confundem a ler. */
     private static final String ALFABETO = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -179,6 +181,17 @@ public class SessionManager {
         prefs.edit().putLong(chave, mensagemId).apply();
     }
 
+    /** Timestamp mais recente já recebido do Firestore para o chat da família atual. */
+    public long getUltimaDataChatRemoto() {
+        return prefs.getLong(ULTIMA_DATA_CHAT_REMOTO, 0L);
+    }
+
+    public void atualizarUltimaDataChatRemoto(long dataHora) {
+        if (dataHora > getUltimaDataChatRemoto()) {
+            prefs.edit().putLong(ULTIMA_DATA_CHAT_REMOTO, dataHora).apply();
+        }
+    }
+
     // ---------- Membro correspondente na base de dados ----------
 
     /** Id do membro que representa quem está a usar o telemóvel; 0 se ainda não houver. */
@@ -201,12 +214,8 @@ public class SessionManager {
         prefs.edit().putString(UID_REMOTO, uid).apply();
     }
 
-    // ---------- Código de família ----------
+    // ---------- Família (nome de apresentação e código partilhado) ----------
 
-    /**
-     * Código partilhado que junta os telemóveis da mesma família na mesma conversa.
-     * Null enquanto ninguém tiver criado nem introduzido um.
-     */
     /**
      * Nome dado à família, ou null enquanto não houver nenhum.
      *
@@ -230,13 +239,24 @@ public class SessionManager {
         return nome == null || nome.trim().isEmpty() ? getCodigoFamilia() : nome.trim();
     }
 
+    /**
+     * Código partilhado que junta os telemóveis da mesma família na mesma conversa.
+     * Null enquanto ninguém tiver criado nem introduzido um.
+     */
     public String getCodigoFamilia() {
         return prefs.getString(CODIGO_FAMILIA, null);
     }
 
     public void setCodigoFamilia(String codigo) {
-        prefs.edit().putString(CODIGO_FAMILIA, codigo == null ? null
-                : codigo.trim().toUpperCase()).apply();
+        String normalizado = codigo == null ? null : codigo.trim().toUpperCase(Locale.ROOT);
+        String anterior = getCodigoFamilia();
+        SharedPreferences.Editor editor = prefs.edit().putString(CODIGO_FAMILIA, normalizado);
+        boolean mudou = (anterior == null && normalizado != null)
+                || (anterior != null && !anterior.equals(normalizado));
+        if (mudou) {
+            editor.remove(ULTIMA_DATA_CHAT_REMOTO);
+        }
+        editor.apply();
     }
 
     public boolean temFamilia() {

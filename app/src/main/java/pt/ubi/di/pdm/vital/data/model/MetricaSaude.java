@@ -15,7 +15,7 @@ public class MetricaSaude {
     private double valor;
     private long dataHora;
 
-    /** Quem ou o que registou o valor ("manual", "relógio"). */
+    /** Origem do registo (ex.: "manual" ou "demonstração"). */
     private String origem;
 
     public long getId() { return id; }

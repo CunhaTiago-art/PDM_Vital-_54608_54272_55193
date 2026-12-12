@@ -86,4 +86,8 @@ public class ComunidadeViewModel extends AndroidViewModel {
         repositorio.atualizarPerfisIdentificacao(
                 nomeIdoso, descricaoIdoso, nomeCuidador, descricaoCuidador);
     }
+
+    public void atualizarFotoPerfil(boolean paraCuidador, String novoCaminho) {
+        repositorio.atualizarFotoPerfil(paraCuidador, novoCaminho);
+    }
 }

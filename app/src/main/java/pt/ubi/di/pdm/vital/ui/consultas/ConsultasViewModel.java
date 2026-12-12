@@ -5,6 +5,7 @@ import android.app.Application;
 import androidx.annotation.NonNull;
 import androidx.lifecycle.AndroidViewModel;
 import androidx.lifecycle.LiveData;
+import androidx.lifecycle.Transformations;
 
 import java.util.List;
 
@@ -27,8 +28,10 @@ public class ConsultasViewModel extends AndroidViewModel {
     public ConsultasViewModel(@NonNull Application aplicacao) {
         super(aplicacao);
         repositorio = VitalApp.obterRepositorio(aplicacao);
-        proxima = repositorio.observarProximaConsultaDetalhada();
         futuras = repositorio.observarConsultasFuturasDetalhadas();
+        // Evita uma consulta SQL duplicada: a próxima consulta é o primeiro elemento das futuras.
+        proxima = Transformations.map(futuras, lista ->
+                (lista == null || lista.isEmpty()) ? null : lista.get(0));
         passadas = repositorio.observarConsultasPassadasDetalhadas();
         rede = repositorio.observarRedeDeApoioAtiva();
     }

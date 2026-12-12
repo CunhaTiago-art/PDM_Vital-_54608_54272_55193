@@ -1,6 +1,8 @@
 package pt.ubi.di.pdm.vital.data.remote;
 
 import android.content.Context;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
@@ -13,12 +15,16 @@ import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.ListenerRegistration;
 import com.google.firebase.firestore.Query;
+import com.google.firebase.firestore.Source;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
 
+import pt.ubi.di.pdm.vital.alarmes.AgendadorChat;
 import pt.ubi.di.pdm.vital.alarmes.NotificacoesChat;
 import pt.ubi.di.pdm.vital.data.AppDatabase;
 import pt.ubi.di.pdm.vital.data.SessionManager;
@@ -53,6 +59,14 @@ public class SincronizacaoFirebase {
     private static final String DOC_INFO_PERFIL = "info";
     private static final String COL_REMOVIDOS = "removidos";
 
+    private static final int LIMITE_VERIFICACAO_CHAT = 50;
+    private static final int LIMITE_INICIAL_CHAT = 20;
+
+    /** Callback da verificação pontual do chat em segundo plano. */
+    public interface ResultadoVerificacao {
+        void aoTerminar(boolean recebeuNovasMensagens);
+    }
+
     private final Context appContext;
     private final AppDatabase bd;
     private final VitalRepository repositorio;
@@ -63,15 +77,13 @@ public class SincronizacaoFirebase {
 
     private final FirebaseFirestore nuvem;
     private final FirebaseAuth autenticacao;
+    private final Handler handlerPrincipal = new Handler(Looper.getMainLooper());
     private final List<ListenerRegistration> escutas = new ArrayList<>();
     private final Map<String, List<DocumentSnapshot>> respostasEmEspera = new HashMap<>();
 
     private volatile boolean ativa;
     private int geracao;
-
-    public SincronizacaoFirebase(Context context) {
-        this(context, new VitalRepository(context), new SessionManager(context));
-    }
+    private int verificacoesEmCurso;
 
     public SincronizacaoFirebase(Context context, VitalRepository repositorioPartilhado,
                                  SessionManager sessaoPartilhada) {
@@ -127,7 +139,9 @@ public class SincronizacaoFirebase {
             respostasEmEspera.clear();
         }
         ativa = false;
-        nuvem.disableNetwork();
+        if (verificacoesEmCurso == 0) {
+            nuvem.disableNetwork();
+        }
     }
 
     /** Define o código de família e arranca a sincronização de seguida. */
@@ -135,6 +149,144 @@ public class SincronizacaoFirebase {
         parar();
         sessao.setCodigoFamilia(codigo);
         iniciar();
+        AgendadorChat.atualizarAgendamento(appContext);
+    }
+
+    /**
+     * Consulta pontualmente o servidor do Firestore em segundo plano para entregar
+     * notificações do chat mesmo quando a app está minimizada ou fechada.
+     *
+     * Liga a rede apenas durante a consulta (0 documentos transferidos quando não há
+     * novas mensagens) e volta a desligá-la no fim se a app continuar fora de primeiro plano.
+     */
+    public void verificarMensagensEmSegundoPlano(long timeoutMs, ResultadoVerificacao aoTerminar) {
+        final String codigo;
+        synchronized (this) {
+            codigo = codigoSeguro();
+            if (codigo == null) {
+                notificarResultado(aoTerminar, false);
+                return;
+            }
+            verificacoesEmCurso++;
+        }
+
+        final AtomicBoolean terminou = new AtomicBoolean(false);
+        final Runnable[] tarefaTimeout = new Runnable[1];
+
+        final ResultadoVerificacao concluir = recebeuNovas -> {
+            if (!terminou.compareAndSet(false, true)) {
+                return;
+            }
+            if (tarefaTimeout[0] != null) {
+                handlerPrincipal.removeCallbacks(tarefaTimeout[0]);
+            }
+            synchronized (SincronizacaoFirebase.this) {
+                if (verificacoesEmCurso > 0) {
+                    verificacoesEmCurso--;
+                }
+                if (!ativa && verificacoesEmCurso == 0) {
+                    nuvem.disableNetwork();
+                }
+            }
+            notificarResultado(aoTerminar, recebeuNovas);
+        };
+
+        if (timeoutMs > 0L) {
+            tarefaTimeout[0] = () -> {
+                Log.w(TAG, "Verificação do chat em segundo plano excedeu o tempo limite");
+                concluir.aoTerminar(false);
+            };
+            handlerPrincipal.postDelayed(tarefaTimeout[0], timeoutMs);
+        }
+
+        nuvem.enableNetwork()
+                .addOnSuccessListener(ignorado -> autenticarEConsultarChat(codigo, concluir))
+                .addOnFailureListener(e -> {
+                    Log.w(TAG, "Não foi possível ligar a rede do Firestore em segundo plano", e);
+                    concluir.aoTerminar(false);
+                });
+    }
+
+    private void autenticarEConsultarChat(String codigo, ResultadoVerificacao concluir) {
+        FirebaseUser utilizador = autenticacao.getCurrentUser();
+        if (utilizador != null) {
+            consultarMensagensServidor(codigo, utilizador.getUid(), concluir);
+            return;
+        }
+        autenticacao.signInAnonymously()
+                .addOnSuccessListener(resultado -> {
+                    if (resultado.getUser() != null) {
+                        consultarMensagensServidor(codigo, resultado.getUser().getUid(), concluir);
+                    } else {
+                        concluir.aoTerminar(false);
+                    }
+                })
+                .addOnFailureListener(e -> {
+                    Log.w(TAG, "Falha na autenticação em segundo plano", e);
+                    concluir.aoTerminar(false);
+                });
+    }
+
+    private void consultarMensagensServidor(String codigo, String uid, ResultadoVerificacao concluir) {
+        if (sessao.getUidRemoto() == null && uid != null) {
+            sessao.setUidRemoto(uid);
+        }
+
+        CollectionReference mensagensRef = nuvem.collection(COL_FAMILIAS)
+                .document(codigo)
+                .collection(COL_MENSAGENS);
+
+        long ultimaData = sessao.getUltimaDataChatRemoto();
+        final boolean ordenarInverso;
+        Query consulta;
+        if (ultimaData > 0L) {
+            ordenarInverso = false;
+            // Consulta estritamente posterior à última mensagem conhecida: 0 docs transferidos em repouso.
+            consulta = mensagensRef
+                    .whereGreaterThan("dataHora", ultimaData)
+                    .orderBy("dataHora", Query.Direction.ASCENDING)
+                    .limit(LIMITE_VERIFICACAO_CHAT);
+        } else {
+            ordenarInverso = true;
+            consulta = mensagensRef
+                    .orderBy("dataHora", Query.Direction.DESCENDING)
+                    .limit(LIMITE_INICIAL_CHAT);
+        }
+
+        consulta.get(Source.SERVER)
+                .addOnSuccessListener(instantaneo -> {
+                    if (instantaneo == null || instantaneo.isEmpty()) {
+                        concluir.aoTerminar(false);
+                        return;
+                    }
+                    List<DocumentSnapshot> docs = new ArrayList<>(instantaneo.getDocuments());
+                    if (ordenarInverso) {
+                        Collections.reverse(docs);
+                    }
+                    AppDatabase.EXECUTOR.execute(() -> {
+                        boolean recebeuNovas = false;
+                        try {
+                            recebeuNovas = processarMensagensRecebidas(docs, uid);
+                        } finally {
+                            concluir.aoTerminar(recebeuNovas);
+                        }
+                    });
+                })
+                .addOnFailureListener(e -> {
+                    Log.w(TAG, "Falha ao verificar novas mensagens do chat em segundo plano", e);
+                    concluir.aoTerminar(false);
+                });
+    }
+
+    private static void notificarResultado(ResultadoVerificacao callback, boolean recebeuNovas) {
+        if (callback == null) {
+            return;
+        }
+        try {
+            callback.aoTerminar(recebeuNovas);
+        } catch (Exception e) {
+            Log.w(TAG, "Erro ao executar callback da verificação em segundo plano", e);
+        }
     }
 
     private synchronized void arrancar(String uid, int geracaoEsperada) {
@@ -205,48 +357,77 @@ public class SincronizacaoFirebase {
                         }
                     }
                     if (!novas.isEmpty()) {
-                        AppDatabase.EXECUTOR.execute(() -> {
-                            for (DocumentSnapshot doc : novas) {
-                                guardarMensagemSincrono(doc);
-                            }
-                        });
+                        String uidProprio = sessao.getUidRemoto();
+                        AppDatabase.EXECUTOR.execute(() ->
+                                processarMensagensRecebidas(novas, uidProprio));
                     }
                 }));
     }
 
-    private void guardarMensagemSincrono(DocumentSnapshot doc) {
-        try {
-            if (chatDao.obterPorIdRemoto(doc.getId()) != null) {
-                return;
-            }
-            String uidAutor = doc.getString("autorUid");
-            if (uidAutor == null || sessao.isUidBloqueadoChat(uidAutor)) {
-                return;
-            }
-            String autorNome = doc.getString("autorNome");
-            String texto = doc.getString("texto");
-            long autorId = repositorio.garantirMembro(uidAutor,
-                    autorNome, lerPapel(doc.getString("autorPapel")));
+    private boolean processarMensagensRecebidas(List<DocumentSnapshot> docs, String uidProprio) {
+        List<NotificacoesChat.NovaMensagem> novasParaNotificar = new ArrayList<>();
+        String meuUid = (uidProprio != null && !uidProprio.trim().isEmpty())
+                ? uidProprio : sessao.getUidRemoto();
 
-            boolean minhaMensagem = uidAutor.equals(sessao.getUidRemoto());
-            MensagemChat mensagem = new MensagemChat();
-            mensagem.setAutorId(autorId);
-            mensagem.setTexto(texto);
-            mensagem.setDataHora(lerData(doc, "dataHora"));
-            mensagem.setTipo("VOZ".equals(doc.getString("tipo"))
-                    ? TipoMensagem.VOZ : TipoMensagem.TEXTO);
-            mensagem.setLida(minhaMensagem);
-            mensagem.setIdRemoto(doc.getId());
-            mensagem.setSincronizado(true);
-            long idInserido = chatDao.inserir(mensagem);
+        // Uma única transação reduz escritas em disco e garante que o último id notificado
+        // fica gravado antes de o Room disparar observadores LiveData no Dashboard.
+        bd.runInTransaction(() -> {
+            long maiorData = 0L;
+            long ultimoIdNotificar = 0L;
 
-            if (!minhaMensagem && idInserido > 0) {
-                sessao.setUltimaMensagemNotificada(idInserido);
-                NotificacoesChat.mostrar(appContext, autorNome, texto);
+            for (DocumentSnapshot doc : docs) {
+                try {
+                    long dataHora = lerData(doc, "dataHora");
+                    if (dataHora > maiorData) {
+                        maiorData = dataHora;
+                    }
+
+                    if (chatDao.obterPorIdRemoto(doc.getId()) != null) {
+                        continue;
+                    }
+                    String uidAutor = doc.getString("autorUid");
+                    if (uidAutor == null || sessao.isUidBloqueadoChat(uidAutor)) {
+                        continue;
+                    }
+                    String autorNome = doc.getString("autorNome");
+                    String texto = doc.getString("texto");
+                    long autorId = repositorio.garantirMembro(uidAutor,
+                            autorNome, lerPapel(doc.getString("autorPapel")));
+
+                    boolean minhaMensagem = uidAutor.equals(meuUid);
+                    MensagemChat mensagem = new MensagemChat();
+                    mensagem.setAutorId(autorId);
+                    mensagem.setTexto(texto);
+                    mensagem.setDataHora(dataHora);
+                    mensagem.setTipo("VOZ".equals(doc.getString("tipo"))
+                            ? TipoMensagem.VOZ : TipoMensagem.TEXTO);
+                    mensagem.setLida(minhaMensagem);
+                    mensagem.setIdRemoto(doc.getId());
+                    mensagem.setSincronizado(true);
+                    long idInserido = chatDao.inserir(mensagem);
+
+                    if (!minhaMensagem && idInserido > 0) {
+                        ultimoIdNotificar = Math.max(ultimoIdNotificar, idInserido);
+                        novasParaNotificar.add(new NotificacoesChat.NovaMensagem(autorNome, texto));
+                    }
+                } catch (Exception e) {
+                    Log.e(TAG, "Falha ao guardar a mensagem recebida", e);
+                }
             }
-        } catch (Exception e) {
-            Log.e(TAG, "Falha ao guardar a mensagem recebida", e);
+
+            if (maiorData > 0L) {
+                sessao.atualizarUltimaDataChatRemoto(maiorData);
+            }
+            if (ultimoIdNotificar > 0L) {
+                sessao.setUltimaMensagemNotificada(ultimoIdNotificar);
+            }
+        });
+
+        if (!novasParaNotificar.isEmpty()) {
+            NotificacoesChat.mostrarNovas(appContext, novasParaNotificar);
+            return true;
         }
+        return false;
     }
 
     private void escutarDuvidas() {
@@ -487,6 +668,7 @@ public class SincronizacaoFirebase {
             if (uidRemovido.equals(sessao.getUidRemoto())) {
                 parar();
                 sessao.setCodigoFamilia(null);
+                AgendadorChat.cancelar(appContext);
                 return;
             }
             // Bloquear basta: a linha do membro FICA na base de dados.

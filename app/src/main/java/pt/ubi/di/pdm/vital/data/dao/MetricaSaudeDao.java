@@ -29,11 +29,11 @@ public interface MetricaSaudeDao {
     @Query("SELECT * FROM metricas_saude WHERE tipo = :tipo ORDER BY dataHora DESC")
     LiveData<List<MetricaSaude>> observarPorTipo(String tipo);
 
-    /** Último valor conhecido de uma métrica, para o cartão do dashboard. */
+    /** Último valor conhecido de uma métrica (usado nos cartões de Saúde e Comunidade). */
     @Query("SELECT * FROM metricas_saude WHERE tipo = :tipo ORDER BY dataHora DESC LIMIT 1")
     LiveData<MetricaSaude> observarUltima(String tipo);
 
-    /** Série de valores para o gráfico de saúde, dentro de um intervalo. */
+    /** Série de valores de uma métrica num intervalo de tempo. */
     @Query("SELECT * FROM metricas_saude "
             + "WHERE tipo = :tipo AND dataHora BETWEEN :inicio AND :fim "
             + "ORDER BY dataHora ASC")

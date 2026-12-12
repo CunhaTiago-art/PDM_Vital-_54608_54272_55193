@@ -18,7 +18,7 @@
         android:orientation="vertical"
         android:padding="16dp">
 
-        <!-- Etiqueta opcional (ex: PASSADA — o Adapter mostra/esconde conforme a data) -->
+        <!-- Etiqueta de estado (AGENDADA, PASSADA ou CANCELADA) -->
         <TextView
             android:id="@+id/tvConsultaEstado"
             android:layout_width="wrap_content"
@@ -52,7 +52,7 @@
             android:textSize="18sp"
             android:textStyle="bold" />
 
-        <!-- Acompanhante ou Notas -->
+        <!-- Local e acompanhante -->
         <TextView
             android:id="@+id/tvConsultaDetalhe"
             android:layout_width="wrap_content"
