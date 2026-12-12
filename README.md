@@ -32,7 +32,7 @@ As versões exatas estão centralizadas em [`gradle/libs.versions.toml`](gradle/
 ## Como Instalar e Executar
 
 1. Clonar o repositório e abrir o projeto no **Android Studio** (JDK 17+ para o Gradle Daemon).
-2. O ficheiro `app/google-services.json` está incluído no repositório (configuração cliente pública da app Android, sem credenciais privadas; a segurança dos dados é garantida por [`firestore.rules`](firestore.rules)). Chaves de assinatura (`keystore.properties`, `*.jks`) ficam sempre fora do Git.
+2. Configurar o Firebase: colocar o ficheiro `app/google-services.json` (fornecido pelo grupo por canal reservado ou obtido da Consola Firebase; ver o modelo [`app/google-services.json.exemplo`](app/google-services.json.exemplo)). Por segurança, `app/google-services.json` está excluído no `.gitignore` (assim como `keystore.properties` e `*.jks`).
 3. Sincronizar o projeto (`File → Sync Project with Gradle Files`) ou compilar por linha de comandos:
    ```powershell
    .\gradlew.bat assembleDebug

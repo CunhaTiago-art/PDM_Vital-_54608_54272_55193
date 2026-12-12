@@ -14,7 +14,8 @@
 .cxx
 local.properties
 
-# Chave de assinatura do APK: nunca no repositório
+# Chave de assinatura do APK e configuração Firebase: nunca no repositório
 keystore.properties
 *.jks
 *.keystore
+app/google-services.json

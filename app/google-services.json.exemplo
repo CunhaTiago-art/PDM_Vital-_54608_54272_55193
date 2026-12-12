@@ -1,13 +1,13 @@
 {
   "project_info": {
-    "project_number": "852858085007",
-    "project_id": "vital--pdm",
-    "storage_bucket": "vital--pdm.firebasestorage.app"
+    "project_number": "000000000000",
+    "project_id": "COLOCAR_PROJECT_ID",
+    "storage_bucket": "COLOCAR_PROJECT_ID.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:852858085007:android:65a34a335c13eabfa65afa",
+        "mobilesdk_app_id": "1:000000000000:android:COLOCAR_APP_ID",
         "android_client_info": {
           "package_name": "pt.ubi.di.pdm.vital"
         }
@@ -15,7 +15,7 @@
       "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyAhZcZaEdEl8nE4ybktxkzAlIXXOA-gWmQ"
+          "current_key": "COLOCAR_API_KEY_AQUI"
         }
       ],
       "services": {
